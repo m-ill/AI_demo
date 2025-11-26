@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple GraphDB Visualization</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #f0f2f5; /* 눈이 편안한 밝은 회색 */
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        h1 {
+            margin: 0;
+            font-size: 18px;
+            color: #333;
+        }
+        p {
+            font-size: 13px;
+            color: #666;
+            margin-top: 5px;
+            margin-bottom: 10px;
+        }
+        .legend {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 12px;
+        }
+        .legend-item { display: flex; align-items: center; }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <h1>건설 통합 데이터 연결망</h1>
+        <p>노드를 클릭하여 연관 관계(Relation)를 확인하세요.</p>
+        <div class="legend">
+            <div class="legend-item"><span class="dot" style="background:#2563eb"></span>프로젝트</div>
+            <div class="legend-item"><span class="dot" style="background:#059669"></span>자재/장비</div>
+            <div class="legend-item"><span class="dot" style="background:#d97706"></span>인력/업체</div>
+            <div class="legend-item"><span class="dot" style="background:#7c3aed"></span>도면/문서</div>
+            <div class="legend-item"><span class="dot" style="background:#dc2626"></span>위험/안전</div>
+            <div class="legend-item"><span class="dot" style="background:#0891b2"></span>일정/공정</div>
+        </div>
+    </div>
+
+    <canvas id="graphCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let nodes = [];
+        let links = [];
+        let selectedNode = null; 
+        let hoveredNode = null;
+
+        // 1. 확장된 데이터 정의 (다양한 건설 데이터 유형)
+        const rawNodes = [
+            // [Project]
+            { id: 'P1', label: '송도 A블록 아파트', type: 'PROJECT' },
+            { id: 'P2', label: '판교 데이터센터', type: 'PROJECT' },
+            
+            // [Resource - Material/Equipment]
+            { id: 'M1', label: '고강도 콘크리트', type: 'RESOURCE' },
+            { id: 'M2', label: '철근 (HD10)', type: 'RESOURCE' },
+            { id: 'E1', label: '타워크레인 1호', type: 'RESOURCE' },
+            { id: 'E2', label: '굴삭기 0.8w', type: 'RESOURCE' },
+            
+            // [Human - Personnel/Company]
+            { id: 'H1', label: '김반장 (안전팀)', type: 'HUMAN' },
+            { id: 'H2', label: '박소장 (현장대리인)', type: 'HUMAN' },
+            { id: 'C1', label: '(주)삼조건설', type: 'HUMAN' },
+            { id: 'C2', label: '현대중기', type: 'HUMAN' },
+
+            // [Document - Drawing/Contract] (NEW)
+            { id: 'D1', label: '구조 검토서 v1.2', type: 'DOC' },
+            { id: 'D2', label: '착공 신고 필증', type: 'DOC' },
+            { id: 'D3', label: '지하층 배근도', type: 'DOC' },
+
+            // [Risk - Safety Issue] (NEW)
+            { id: 'R1', label: '추락 위험 구간', type: 'RISK' },
+            { id: 'R2', label: '우천시 토사 붕괴', type: 'RISK' },
+
+            // [Schedule - Milestone] (NEW)
+            { id: 'S1', label: '터파기 공정', type: 'SCHEDULE' },
+            { id: 'S2', label: '골조 공사 시작', type: 'SCHEDULE' },
+            { id: 'S3', label: '준공 승인', type: 'SCHEDULE' }
+        ];
+
+        // 데이터 간의 복잡한 연결 관계 (GraphDB의 강점)
+        const rawLinks = [
+            // P1 (송도 아파트) 관련
+            { source: 'P1', target: 'H2' }, // 소장 배정
+            { source: 'P1', target: 'D2' }, // 착공 신고 완료
+            { source: 'P1', target: 'S1' }, // 터파기 진행중
+            { source: 'P1', target: 'C1' }, // 시공사
+            
+            // P2 (판교 센터) 관련
+            { source: 'P2', target: 'C1' }, // 같은 시공사 (C1이 두 프로젝트 모두 수행)
+            { source: 'P2', target: 'S2' }, // 골조 진행
+            { source: 'P2', target: 'D1' }, // 구조 검토서 필요
+
+            // 자원 연결
+            { source: 'S1', target: 'E2' }, // 터파기엔 굴삭기 필요
+            { source: 'S2', target: 'E1' }, // 골조엔 타워크레인 필요
+            { source: 'S2', target: 'M1' }, // 골조엔 콘크리트 필요
+            { source: 'S2', target: 'M2' }, // 골조엔 철근 필요
+            
+            // 인력/업체 연결
+            { source: 'C1', target: 'H2' }, // 박소장은 삼조건설 소속
+            { source: 'E1', target: 'C2' }, // 타워크레인은 현대중기 소유
+            { source: 'E2', target: 'C2' }, // 굴삭기도 현대중기 소유
+
+            // 문서/도면 연결 (의존성)
+            { source: 'D3', target: 'M2' }, // 배근도에는 철근 스펙이 명시됨
+            { source: 'D1', target: 'S2' }, // 구조검토서는 골조공사 필수 문서
+
+            // 위험/안전 연결
+            { source: 'R1', target: 'S2' }, // 골조 공사 중 추락 위험
+            { source: 'R1', target: 'H1' }, // 김반장이 추락 위험 관리
+            { source: 'R2', target: 'S1' }, // 터파기 중 붕괴 위험
+        ];
+
+        // 2. 색상 매핑 함수
+        function getNodeColor(type) {
+            switch(type) {
+                case 'PROJECT': return '#2563eb'; // Blue
+                case 'RESOURCE': return '#059669'; // Green
+                case 'HUMAN': return '#d97706'; // Orange
+                case 'DOC': return '#7c3aed'; // Purple
+                case 'RISK': return '#dc2626'; // Red
+                case 'SCHEDULE': return '#0891b2'; // Cyan
+                default: return '#999';
+            }
+        }
+
+        function init() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+
+            // 노드 초기화
+            nodes = rawNodes.map(n => ({
+                ...n,
+                x: width / 2 + (Math.random() - 0.5) * 300,
+                y: height / 2 + (Math.random() - 0.5) * 300,
+                vx: 0, vy: 0,
+                radius: n.type === 'PROJECT' ? 22 : 14,
+                color: getNodeColor(n.type)
+            }));
+
+            // 링크 초기화
+            links = rawLinks.map(l => ({
+                source: nodes.find(n => n.id === l.source),
+                target: nodes.find(n => n.id === l.target)
+            }));
+        }
+
+        function updatePhysics() {
+            // A. 척력 (서로 밀어냄)
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const a = nodes[i];
+                    const b = nodes[j];
+                    const dx = a.x - b.x;
+                    const dy = a.y - b.y;
+                    const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                    
+                    if (dist < 400) {
+                        const force = 250 / (dist * dist);
+                        const fx = (dx / dist) * force;
+                        const fy = (dy / dist) * force;
+                        a.vx += fx; a.vy += fy;
+                        b.vx -= fx; b.vy -= fy;
+                    }
+                }
+            }
+
+            // B. 인력 (연결된 것끼리 당김)
+            links.forEach(link => {
+                const dx = link.target.x - link.source.x;
+                const dy = link.target.y - link.source.y;
+                const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+                
+                const targetDist = 120; 
+                const force = (dist - targetDist) * 0.003; 
+
+                const fx = (dx / dist) * force;
+                const fy = (dy / dist) * force;
+
+                link.source.vx += fx;
+                link.source.vy += fy;
+                link.target.vx -= fx;
+                link.target.vy -= fy;
+            });
+
+            // C. 중심 인력 및 업데이트
+            nodes.forEach(node => {
+                node.vx += (width/2 - node.x) * 0.0003;
+                node.vy += (height/2 - node.y) * 0.0003;
+                node.vx *= 0.91; // 마찰 계수 (0.9 -> 0.91로 약간 더 부드럽게)
+                node.vy *= 0.91;
+                node.x += node.vx;
+                node.y += node.vy;
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+
+            // 링크 그리기
+            links.forEach(link => {
+                const isConnected = checkConnection(link);
+                
+                ctx.beginPath();
+                ctx.moveTo(link.source.x, link.source.y);
+                ctx.lineTo(link.target.x, link.target.y);
+                
+                if (selectedNode) {
+                    if (isConnected) {
+                        ctx.strokeStyle = '#555';
+                        ctx.lineWidth = 1.5;
+                        ctx.globalAlpha = 1;
+                    } else {
+                        ctx.strokeStyle = '#ddd'; // 아주 연하게
+                        ctx.lineWidth = 1;
+                        ctx.globalAlpha = 0.15;
+                    }
+                } else {
+                    ctx.strokeStyle = '#bbb';
+                    ctx.lineWidth = 1;
+                    ctx.globalAlpha = 0.6;
+                }
+                ctx.stroke();
+            });
+
+            // 노드 그리기
+            nodes.forEach(node => {
+                const isHighlighted = checkNodeHighlight(node);
+                const isDirectTarget = selectedNode && (node === selectedNode);
+
+                ctx.globalAlpha = (selectedNode && !isHighlighted) ? 0.1 : 1;
+
+                // 그림자 (하이라이트 시에만)
+                if (isHighlighted && selectedNode) {
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = node.color;
+                } else {
+                    ctx.shadowBlur = 0;
+                }
+
+                // 노드 본체
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+                ctx.fillStyle = node.color;
+                ctx.fill();
+                
+                // 테두리
+                ctx.lineWidth = isDirectTarget ? 3 : 1.5;
+                ctx.strokeStyle = isDirectTarget ? '#222' : '#fff';
+                ctx.stroke();
+                ctx.shadowBlur = 0; // 텍스트를 위해 그림자 끄기
+
+                // 텍스트 라벨
+                ctx.fillStyle = '#333';
+                ctx.font = node.type === 'PROJECT' ? 'bold 13px "Noto Sans KR"' : '11px "Noto Sans KR"';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                
+                // 선택되지 않았을 때 복잡함을 줄이기 위해 프로젝트 외에는 텍스트 생략 가능 (여기선 다 보여줌)
+                if (!selectedNode || isHighlighted) {
+                    ctx.fillText(node.label, node.x, node.y - node.radius - 6);
+                }
+            });
+            
+            ctx.globalAlpha = 1;
+            requestAnimationFrame(draw);
+            updatePhysics();
+        }
+
+        function checkConnection(link) {
+            if (!selectedNode) return true;
+            return link.source === selectedNode || link.target === selectedNode;
+        }
+
+        function checkNodeHighlight(node) {
+            if (!selectedNode) return true;
+            if (node === selectedNode) return true;
+            return links.some(link => 
+                (link.source === selectedNode && link.target === node) ||
+                (link.target === selectedNode && link.source === node)
+            );
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            let clickedNode = null;
+            // 위에서부터 클릭 체크 (가려진 경우 위쪽 선택)
+            for (let i = nodes.length - 1; i >= 0; i--) {
+                const node = nodes[i];
+                const dist = Math.hypot(x - node.x, y - node.y);
+                if (dist < node.radius + 8) {
+                    clickedNode = node;
+                    break;
+                }
+            }
+
+            if (clickedNode) {
+                selectedNode = (selectedNode === clickedNode) ? null : clickedNode;
+            } else {
+                selectedNode = null;
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        init();
+        draw();
+
+    </script>
+</body>
+</html>
