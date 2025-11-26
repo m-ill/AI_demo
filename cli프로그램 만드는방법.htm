@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini CLI 프로젝트 개발 워크플로우</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #0a0a12 0%, #12121f 100%);
+            min-height: 100vh;
+            color: #e4e4e4;
+        }
+
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 16px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            background: linear-gradient(90deg, #4285f4, #ea4335, #fbbc04, #34a853);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .header p {
+            color: #777;
+            font-size: 0.9rem;
+        }
+
+        /* Phase Navigation */
+        .phase-nav {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            overflow-x: auto;
+            padding: 5px 0;
+        }
+
+        .phase-btn {
+            flex-shrink: 0;
+            padding: 10px 16px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            color: #888;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .phase-btn:hover {
+            background: rgba(66, 133, 244, 0.1);
+            border-color: rgba(66, 133, 244, 0.3);
+        }
+
+        .phase-btn.active {
+            background: linear-gradient(135deg, rgba(66, 133, 244, 0.2), rgba(52, 168, 83, 0.15));
+            border-color: #4285f4;
+            color: #fff;
+        }
+
+        .phase-btn.completed {
+            background: rgba(52, 168, 83, 0.15);
+            border-color: #34a853;
+            color: #34a853;
+        }
+
+        .phase-num {
+            width: 20px;
+            height: 20px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .phase-btn.active .phase-num {
+            background: #4285f4;
+        }
+
+        .phase-btn.completed .phase-num {
+            background: #34a853;
+        }
+
+        .phase-btn.completed .phase-num::after {
+            content: '✓';
+        }
+
+        /* Main Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 280px 1fr 320px;
+            gap: 15px;
+            min-height: 580px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Side Panels */
+        .side-panel {
+            background: rgba(255,255,255,0.02);
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #ccc;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-content {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+
+        /* Phase Info Panel */
+        .phase-info {
+            margin-bottom: 15px;
+        }
+
+        .phase-title {
+            color: #4285f4;
+            font-size: 1rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .phase-desc {
+            color: #999;
+            line-height: 1.6;
+            font-size: 0.85rem;
+        }
+
+        .prompt-box {
+            background: #1a1a24;
+            border: 1px solid rgba(66, 133, 244, 0.2);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 12px;
+        }
+
+        .prompt-box-title {
+            color: #fbbc04;
+            font-size: 0.75rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .prompt-text {
+            color: #b8b8b8;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            font-family: 'Consolas', monospace;
+        }
+
+        /* Tasks.md Panel */
+        .tasks-panel .panel-content {
+            font-family: 'Consolas', monospace;
+            font-size: 0.8rem;
+            background: #0d0d12;
+        }
+
+        .tasks-content {
+            color: #9cdcfe;
+            white-space: pre-wrap;
+            line-height: 1.5;
+        }
+
+        .tasks-content .heading {
+            color: #4ec9b0;
+            font-weight: bold;
+        }
+
+        .tasks-content .done {
+            color: #6a9955;
+            text-decoration: line-through;
+        }
+
+        .tasks-content .current {
+            color: #fbbc04;
+            background: rgba(251, 188, 4, 0.1);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .tasks-content .pending {
+            color: #808080;
+        }
+
+        /* Context Warning */
+        .context-warning {
+            background: rgba(234, 67, 53, 0.1);
+            border: 1px solid rgba(234, 67, 53, 0.3);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 12px;
+        }
+
+        .context-warning-title {
+            color: #ea4335;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .context-warning p {
+            color: #c88;
+            font-size: 0.78rem;
+            line-height: 1.5;
+        }
+
+        .context-meter {
+            margin-top: 8px;
+            background: rgba(255,255,255,0.1);
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .context-meter-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #34a853, #fbbc04, #ea4335);
+            transition: width 0.5s ease;
+        }
+
+        .context-percent {
+            color: #888;
+            font-size: 0.7rem;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        /* Terminal */
+        .terminal-panel {
+            background: #0c0c0c;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            background: #1a1a1a;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .terminal-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #aaa;
+            font-size: 0.8rem;
+        }
+
+        .terminal-badge {
+            background: rgba(66, 133, 244, 0.2);
+            color: #4285f4;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .terminal-body {
+            flex: 1;
+            padding: 14px;
+            font-family: 'Consolas', 'Cascadia Code', monospace;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            overflow-y: auto;
+            min-height: 400px;
+            max-height: 480px;
+        }
+
+        .terminal-line {
+            margin-bottom: 2px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .gemini-prompt { color: #569cd6; }
+        .user-input { color: #ce9178; }
+        .gemini-thinking { color: #6a9955; font-style: italic; }
+        .gemini-response { color: #9cdcfe; }
+        .success-msg { color: #4ec9b0; }
+        .warning-msg { color: #dcdcaa; }
+        .info-msg { color: #569cd6; }
+        .error-msg { color: #f14c4c; }
+        .file-created { color: #4ec9b0; }
+        .dim { color: #6a6a6a; }
+
+        .code-block-term {
+            background: #1e1e1e;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 6px;
+            padding: 10px;
+            margin: 6px 0;
+            overflow-x: auto;
+            font-size: 0.78rem;
+        }
+
+        .code-block-term code {
+            color: #d4d4d4;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 7px;
+            height: 14px;
+            background: #f1f1f1;
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .typing-dots {
+            display: inline-flex;
+            gap: 3px;
+            margin-left: 6px;
+        }
+
+        .typing-dots span {
+            width: 5px;
+            height: 5px;
+            background: #4285f4;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite;
+        }
+
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* File Tree */
+        .file-tree {
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+            padding: 10px;
+            margin: 8px 0;
+            font-family: 'Consolas', monospace;
+            font-size: 0.78rem;
+        }
+
+        .file-item {
+            padding: 3px 0;
+            color: #9cdcfe;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .file-item.folder { color: #dcdcaa; }
+        .file-item.new { color: #4ec9b0; }
+        .file-item .icon { font-size: 0.9rem; }
+
+        /* Controls */
+        .terminal-controls {
+            background: #141414;
+            padding: 10px 14px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-btn {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .play-btn {
+            background: linear-gradient(135deg, #34a853, #1e8e3e);
+            color: white;
+        }
+
+        .play-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(52, 168, 83, 0.3);
+        }
+
+        .play-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .reset-btn {
+            background: rgba(255,255,255,0.06);
+            color: #888;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .reset-btn:hover {
+            background: rgba(255,255,255,0.1);
+            color: #ccc;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #666;
+            font-size: 0.75rem;
+        }
+
+        .speed-control select {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #ccc;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+
+        /* Tip Box */
+        .tip-box {
+            background: linear-gradient(135deg, rgba(66, 133, 244, 0.08), rgba(52, 168, 83, 0.08));
+            border: 1px solid rgba(66, 133, 244, 0.15);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 12px;
+        }
+
+        .tip-box h4 {
+            color: #fbbc04;
+            font-size: 0.75rem;
+            margin-bottom: 6px;
+        }
+
+        .tip-box p {
+            color: #999;
+            font-size: 0.78rem;
+            line-height: 1.5;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 15px;
+            color: #444;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🚀 Gemini CLI 프로젝트 개발 워크플로우</h1>
+            <p>tasks.md 기반 체계적인 프로젝트 개발 과정</p>
+        </header>
+
+        <!-- Phase Navigation -->
+        <div class="phase-nav" id="phaseNav">
+            <button class="phase-btn active" data-phase="1" onclick="switchPhase(1)">
+                <span class="phase-num">1</span>
+                아이디어 검토
+            </button>
+            <button class="phase-btn" data-phase="2" onclick="switchPhase(2)">
+                <span class="phase-num">2</span>
+                기술 스택 결정
+            </button>
+            <button class="phase-btn" data-phase="3" onclick="switchPhase(3)">
+                <span class="phase-num">3</span>
+                PRD/TRD 문서화
+            </button>
+            <button class="phase-btn" data-phase="4" onclick="switchPhase(4)">
+                <span class="phase-num">4</span>
+                상세 요건 정리
+            </button>
+            <button class="phase-btn" data-phase="5" onclick="switchPhase(5)">
+                <span class="phase-num">5</span>
+                개발 진행
+            </button>
+            <button class="phase-btn" data-phase="6" onclick="switchPhase(6)">
+                <span class="phase-num">6</span>
+                패키징 & 테스트
+            </button>
+            <button class="phase-btn" data-phase="7" onclick="switchPhase(7)">
+                <span class="phase-num">7</span>
+                컨텍스트 관리
+            </button>
+        </div>
+
+        <!-- Main Layout -->
+        <div class="main-layout">
+            <!-- Left Panel: Phase Info -->
+            <div class="side-panel">
+                <div class="panel-header">
+                    📋 현재 단계
+                </div>
+                <div class="panel-content" id="phaseInfoContent">
+                    <!-- Phase info will be injected -->
+                </div>
+            </div>
+
+            <!-- Center: Terminal -->
+            <div class="terminal-panel">
+                <div class="terminal-header">
+                    <div class="terminal-title">
+                        <span>⬛</span>
+                        Gemini CLI
+                    </div>
+                    <span class="terminal-badge" id="terminalBadge">Phase 1</span>
+                </div>
+                <div class="terminal-body" id="terminalBody">
+                    <!-- Terminal content -->
+                </div>
+                <div class="terminal-controls">
+                    <button class="control-btn play-btn" id="playBtn" onclick="playPhase()">
+                        ▶️ 데모 실행
+                    </button>
+                    <div class="speed-control">
+                        <span>속도:</span>
+                        <select id="speedSelect">
+                            <option value="1200">느리게</option>
+                            <option value="800" selected>보통</option>
+                            <option value="400">빠르게</option>
+                        </select>
+                    </div>
+                    <button class="control-btn reset-btn" onclick="resetPhase()">🔄 초기화</button>
+                </div>
+            </div>
+
+            <!-- Right Panel: tasks.md -->
+            <div class="side-panel tasks-panel">
+                <div class="panel-header">
+                    📝 tasks.md
+                </div>
+                <div class="panel-content">
+                    <div class="tasks-content" id="tasksContent">
+                        <!-- Tasks content will be injected -->
+                    </div>
+                    
+                    <div class="context-warning" id="contextWarning">
+                        <div class="context-warning-title">
+                            ⚠️ 컨텍스트 윈도우 관리
+                        </div>
+                        <p>AI의 기억 공간(컨텍스트)이 차면 성능이 저하됩니다. tasks.md에 진행상황을 기록하고 새 세션을 시작하세요.</p>
+                        <div class="context-meter">
+                            <div class="context-meter-fill" id="contextMeterFill" style="width: 15%"></div>
+                        </div>
+                        <div class="context-percent" id="contextPercent">15% 사용 중</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            Made with ❤️ | Gemini CLI 프로젝트 개발 워크플로우 데모
+        </footer>
+    </div>
+
+    <script>
+        let currentPhase = 1;
+        let isPlaying = false;
+
+        // Phase data
+        const phases = {
+            1: {
+                title: '💡 Phase 1: 아이디어 검토 & 개발 계획',
+                desc: '프로젝트 아이디어의 실현 가능성을 검토하고, 필요한 기능과 개발 파이프라인을 설계합니다.',
+                prompt: `나는 이런 이론을 만들었어: [이론 설명]
+
+실제로 구동되는 웹기반 프로그램을 만들려고 해. 
+- 이 내용이 가능한지 확인해줘
+- 가능하다면 어떤 기능을 넣어야하는지 깊게 생각해줘
+- 개발 계획과 파이프라인을 만들어줘`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+
+<span class="heading">## Phase 1: 기획</span>
+<span class="current">[ ] 아이디어 검토 및 타당성 분석</span>
+<span class="pending">[ ] 핵심 기능 정의</span>
+<span class="pending">[ ] 개발 파이프라인 설계</span>
+
+<span class="heading">## Phase 2: 기술 스택</span>
+<span class="pending">[ ] 프레임워크 선정</span>
+<span class="pending">[ ] 라이브러리 목록화</span>
+
+<span class="heading">## Phase 3: 문서화</span>
+<span class="pending">[ ] PRD 작성</span>
+<span class="pending">[ ] TRD 작성</span>
+
+<span class="heading">## Phase 4-6: 개발</span>
+<span class="pending">[ ] 프론트엔드 개발</span>
+<span class="pending">[ ] 백엔드 개발</span>
+<span class="pending">[ ] 테스트 & 배포</span>`,
+                contextPercent: 15,
+                script: [
+                    { type: 'user-input', text: '나는 건설 데이터를 분석해서 리스크를 예측하는 이론을 만들었어. 웹 기반 프로그램으로 만들고 싶은데, 가능한지 확인하고 개발 계획 세워줘.' },
+                    { type: 'thinking', text: '프로젝트 요구사항을 분석하고 있습니다...' },
+                    { type: 'response', text: '네, 충분히 구현 가능한 프로젝트입니다! 분석 결과를 말씀드릴게요.' },
+                    { type: 'response', text: '\n<strong>✅ 타당성 분석</strong>' },
+                    { type: 'list', items: [
+                        '데이터 분석 → Python/JavaScript로 구현 가능',
+                        '리스크 예측 → 통계 모델 또는 ML 적용 가능',
+                        '웹 기반 → 프론트엔드+백엔드 구조로 해결'
+                    ]},
+                    { type: 'response', text: '\n<strong>📋 추천 기능 목록</strong>' },
+                    { type: 'list', items: [
+                        '데이터 업로드 (CSV, Excel)',
+                        '자동 데이터 전처리',
+                        '리스크 분석 대시보드',
+                        '예측 결과 시각화 (차트)',
+                        '리포트 PDF 다운로드'
+                    ]},
+                    { type: 'response', text: '\n<strong>🔄 개발 파이프라인</strong>' },
+                    { type: 'code', code: `Phase 1: 기획 (1주)
+  └─ 요구사항 분석, PRD 작성
+
+Phase 2: 설계 (1주)  
+  └─ 기술 스택 선정, TRD 작성
+
+Phase 3: 개발 (3-4주)
+  └─ 백엔드 API → 프론트엔드 UI → 통합
+
+Phase 4: 테스트 & 배포 (1주)
+  └─ 테스트, 패키징, 문서화` },
+                    { type: 'file-create', filename: 'tasks.md', desc: '프로젝트 작업 계획 생성' },
+                    { type: 'success', text: '✨ tasks.md 파일이 생성되었습니다. 이 파일에 진행상황을 기록하세요!' }
+                ]
+            },
+            2: {
+                title: '🛠️ Phase 2: 기술 스택 결정',
+                desc: 'Windows 환경에서 AI가 잘 만들 수 있는 언어와 프레임워크를 선정합니다. Docker는 사용하지 않습니다.',
+                prompt: `추천한 기능 기반으로:
+- 어떤 언어와 프레임워크를 사용할지
+- AI가 잘 만들 수 있는 구조
+- 정확하고 간편한 라이브러리
+- Windows에서 실행 (Docker 사용 안함)`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+
+<span class="heading">## Phase 1: 기획</span>
+<span class="done">[x] 아이디어 검토 및 타당성 분석</span>
+<span class="done">[x] 핵심 기능 정의</span>
+<span class="done">[x] 개발 파이프라인 설계</span>
+
+<span class="heading">## Phase 2: 기술 스택</span>
+<span class="current">[ ] 프레임워크 선정</span>
+<span class="current">[ ] 라이브러리 목록화</span>
+
+<span class="heading">## Phase 3: 문서화</span>
+<span class="pending">[ ] PRD 작성</span>
+<span class="pending">[ ] TRD 작성</span>
+
+<span class="heading">## Notes</span>
+<span class="dim">- 프론트: React 추천됨
+- 백엔드: FastAPI 추천됨
+- DB: SQLite (경량)</span>`,
+                contextPercent: 28,
+                script: [
+                    { type: 'user-input', text: '추천한 기능 기반으로 기술 스택 알려줘. Windows에서 실행하고 Docker는 사용 안 해. AI가 잘 만들 수 있는 구조로.' },
+                    { type: 'thinking', text: 'Windows 환경에 최적화된 기술 스택을 분석 중...' },
+                    { type: 'response', text: 'Windows + AI 친화적인 기술 스택을 추천드립니다:' },
+                    { type: 'response', text: '\n<strong>🎨 프론트엔드</strong>' },
+                    { type: 'code', code: `Framework: React 18 + Vite
+UI Library: Tailwind CSS + shadcn/ui
+Charts: Recharts (React 친화적)
+HTTP: Axios` },
+                    { type: 'response', text: '\n<strong>⚙️ 백엔드</strong>' },
+                    { type: 'code', code: `Framework: FastAPI (Python)
+  - 타입 힌트로 AI가 이해하기 쉬움
+  - 자동 API 문서 생성
+
+Database: SQLite (파일 기반, 설치 불필요)
+ORM: SQLAlchemy` },
+                    { type: 'response', text: '\n<strong>📦 핵심 라이브러리</strong>' },
+                    { type: 'code', code: `# 데이터 분석
+pandas==2.1.0
+numpy==1.24.0
+
+# 시각화
+matplotlib==3.8.0
+
+# PDF 생성  
+reportlab==4.0.0
+
+# Excel 처리
+openpyxl==3.1.0` },
+                    { type: 'response', text: '\n<strong>📁 프로젝트 구조 (AI 친화적)</strong>' },
+                    { type: 'file-tree', files: [
+                        { name: 'project/', type: 'folder' },
+                        { name: '  frontend/', type: 'folder' },
+                        { name: '    src/', type: 'folder' },
+                        { name: '  backend/', type: 'folder' },
+                        { name: '    app/', type: 'folder' },
+                        { name: '    requirements.txt', type: 'file' },
+                        { name: '  tasks.md', type: 'file', new: true },
+                        { name: '  README.md', type: 'file' }
+                    ]},
+                    { type: 'success', text: '✨ 기술 스택이 결정되었습니다. tasks.md 업데이트 중...' }
+                ]
+            },
+            3: {
+                title: '📄 Phase 3: PRD/TRD 문서화',
+                desc: 'PRD(제품 요구사항), TRD(기술 요구사항) 문서를 작성하고, 개발 중 summary 문서 작성 지침을 포함합니다.',
+                prompt: `Phase 1, 2 내용을 합쳐서:
+- Windows용 PRD 문서 만들어줘
+- TRD 문서도 만들어줘  
+- 코드 작성하면서 부분 개발 summary 
+  문서를 만들 수 있는 지침도 넣어줘`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+
+<span class="heading">## Phase 1: 기획</span>
+<span class="done">[x] 아이디어 검토 및 타당성 분석</span>
+<span class="done">[x] 핵심 기능 정의</span>
+<span class="done">[x] 개발 파이프라인 설계</span>
+
+<span class="heading">## Phase 2: 기술 스택</span>
+<span class="done">[x] 프레임워크 선정</span>
+<span class="done">[x] 라이브러리 목록화</span>
+
+<span class="heading">## Phase 3: 문서화</span>
+<span class="current">[ ] PRD 작성</span>
+<span class="current">[ ] TRD 작성</span>
+
+<span class="heading">## 생성된 문서</span>
+<span class="dim">- docs/PRD.md
+- docs/TRD.md
+- docs/DEVELOPMENT_GUIDE.md</span>`,
+                contextPercent: 42,
+                script: [
+                    { type: 'user-input', text: 'Phase 1, 2 내용 합쳐서 Windows용 PRD, TRD 문서 만들어줘. 부분 개발 summary 작성 지침도 넣어줘.' },
+                    { type: 'thinking', text: '문서 구조를 설계하고 작성 중...' },
+                    { type: 'response', text: '📄 PRD, TRD 문서를 생성합니다.' },
+                    { type: 'file-create', filename: 'docs/PRD.md', desc: '제품 요구사항 문서' },
+                    { type: 'code', code: `# PRD: 건설 리스크 분석 도구
+
+## 1. 개요
+건설 프로젝트 데이터를 분석하여 리스크를 
+예측하는 웹 애플리케이션
+
+## 2. 핵심 기능
+- FR-001: 데이터 업로드 (CSV, Excel)
+- FR-002: 자동 전처리 및 검증
+- FR-003: 리스크 분석 실행
+- FR-004: 대시보드 시각화
+- FR-005: PDF 리포트 생성
+
+## 3. 비기능 요구사항
+- Windows 10/11 지원
+- 오프라인 실행 가능
+- 응답시간 < 3초` },
+                    { type: 'file-create', filename: 'docs/TRD.md', desc: '기술 요구사항 문서' },
+                    { type: 'code', code: `# TRD: 기술 요구사항
+
+## 1. 아키텍처
+Frontend (React) ←→ Backend (FastAPI)
+                        ↓
+                    SQLite DB
+
+## 2. API 엔드포인트
+POST /api/upload    - 파일 업로드
+GET  /api/analyze   - 분석 실행
+GET  /api/report    - 리포트 생성
+
+## 3. 개발 환경
+- Node.js 18+
+- Python 3.10+
+- Windows Terminal` },
+                    { type: 'file-create', filename: 'docs/DEVELOPMENT_GUIDE.md', desc: '개발 가이드' },
+                    { type: 'response', text: '\n<strong>📝 부분 개발 Summary 작성 지침</strong>' },
+                    { type: 'code', code: `각 기능 개발 완료 시 summary 기록:
+
+## [날짜] 기능명 개발 완료
+- 구현 내용: 
+- 파일 목록:
+- 테스트 결과:
+- 다음 작업:
+
+※ 이 summary를 tasks.md에 추가하면
+   새 세션에서도 작업 이어갈 수 있음` },
+                    { type: 'success', text: '✨ 문서 생성 완료! docs/ 폴더를 확인하세요.' }
+                ]
+            },
+            4: {
+                title: '📋 Phase 4: 상세 요건 정리',
+                desc: '프론트엔드와 백엔드 개발 상세 요건을 별도 문서로 분리하여 정리합니다.',
+                prompt: `PRD 기반으로:
+- 프론트엔드 개발 상세 요건 문서
+- 백엔드 개발 상세 요건 문서
+- 각각 md 파일로 다운받을 수 있게
+- 개발에 필요한 문서들 정리`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+
+<span class="heading">## Phase 1-3: 완료</span>
+<span class="done">[x] 기획 및 문서화 완료</span>
+
+<span class="heading">## Phase 4: 상세 요건</span>
+<span class="current">[ ] 프론트엔드 요건서</span>
+<span class="current">[ ] 백엔드 요건서</span>
+
+<span class="heading">## 문서 목록</span>
+<span class="dim">docs/
+├── PRD.md
+├── TRD.md
+├── FRONTEND_SPEC.md (신규)
+├── BACKEND_SPEC.md (신규)
+├── API_SPEC.md (신규)
+└── DEVELOPMENT_GUIDE.md</span>`,
+                contextPercent: 55,
+                script: [
+                    { type: 'user-input', text: 'PRD 기반으로 프론트엔드/백엔드 개발 상세 요건을 각각 md 파일로 만들어줘.' },
+                    { type: 'thinking', text: '상세 개발 요건을 분리하여 작성 중...' },
+                    { type: 'file-create', filename: 'docs/FRONTEND_SPEC.md', desc: '프론트엔드 상세 요건' },
+                    { type: 'code', code: `# Frontend Development Specification
+
+## Components Structure
+/src
+├── components/
+│   ├── FileUpload.jsx
+│   ├── Dashboard.jsx
+│   ├── RiskChart.jsx
+│   └── ReportButton.jsx
+├── pages/
+│   ├── Home.jsx
+│   └── Analysis.jsx
+└── services/
+    └── api.js
+
+## UI Requirements
+- Drag & Drop 파일 업로드
+- 실시간 분석 진행률 표시
+- 반응형 대시보드 레이아웃` },
+                    { type: 'file-create', filename: 'docs/BACKEND_SPEC.md', desc: '백엔드 상세 요건' },
+                    { type: 'code', code: `# Backend Development Specification
+
+## Project Structure
+/backend
+├── app/
+│   ├── main.py
+│   ├── routers/
+│   │   ├── upload.py
+│   │   └── analysis.py
+│   ├── services/
+│   │   ├── data_processor.py
+│   │   └── risk_analyzer.py
+│   └── models/
+│       └── schemas.py
+└── requirements.txt
+
+## API Endpoints
+POST /api/upload
+  - Input: multipart/form-data
+  - Output: { file_id, status }
+
+GET /api/analyze/{file_id}
+  - Output: { risk_score, factors[] }` },
+                    { type: 'file-create', filename: 'docs/API_SPEC.md', desc: 'API 명세서' },
+                    { type: 'response', text: '\n<strong>📁 생성된 문서 목록</strong>' },
+                    { type: 'file-tree', files: [
+                        { name: 'docs/', type: 'folder' },
+                        { name: '  PRD.md', type: 'file' },
+                        { name: '  TRD.md', type: 'file' },
+                        { name: '  FRONTEND_SPEC.md', type: 'file', new: true },
+                        { name: '  BACKEND_SPEC.md', type: 'file', new: true },
+                        { name: '  API_SPEC.md', type: 'file', new: true },
+                        { name: '  DEVELOPMENT_GUIDE.md', type: 'file' }
+                    ]},
+                    { type: 'success', text: '✨ 모든 문서가 준비되었습니다. 개발을 시작할 수 있습니다!' }
+                ]
+            },
+            5: {
+                title: '⚡ Phase 5: 개발 진행',
+                desc: '정리된 문서와 PRD를 참고하여 순서대로 개발을 진행합니다. 에러 로그 기록 기능도 구현합니다.',
+                prompt: `정리된 문서와 PRD 참고해서 순서대로 개발 진행해줘.
+- 에러 로그를 기록하고 확인할 수 있게 구현
+- 영어로 개발해`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+
+<span class="heading">## Phase 1-4: 완료</span>
+<span class="done">[x] 기획, 문서화, 요건 정리 완료</span>
+
+<span class="heading">## Phase 5: 개발</span>
+<span class="done">[x] 백엔드 기본 구조 생성</span>
+<span class="done">[x] 파일 업로드 API</span>
+<span class="current">[ ] 데이터 분석 로직</span>
+<span class="pending">[ ] 프론트엔드 UI</span>
+<span class="pending">[ ] 통합 테스트</span>
+
+<span class="heading">## 개발 로그</span>
+<span class="dim">[11:23] Backend structure created
+[11:25] Upload API implemented
+[11:28] Error logger added</span>`,
+                contextPercent: 72,
+                script: [
+                    { type: 'user-input', text: '문서 참고해서 개발 시작해줘. 에러 로그 기록 기능도 넣고, 영어로 개발해.' },
+                    { type: 'thinking', text: 'BACKEND_SPEC.md를 참조하여 개발 시작...' },
+                    { type: 'response', text: '📦 백엔드 개발을 시작합니다.' },
+                    { type: 'file-create', filename: 'backend/app/main.py', desc: 'FastAPI 메인 앱' },
+                    { type: 'code', code: `from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+import logging
+
+# Setup logging
+logging.basicConfig(
+    filename='app.log',
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(title="Risk Analysis Tool")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+)
+
+@app.on_event("startup")
+async def startup():
+    logger.info("Application started")` },
+                    { type: 'file-create', filename: 'backend/app/routers/upload.py', desc: '업로드 라우터' },
+                    { type: 'code', code: `from fastapi import APIRouter, UploadFile, File
+import logging
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+
+@router.post("/upload")
+async def upload_file(file: UploadFile = File(...)):
+    try:
+        contents = await file.read()
+        logger.info(f"File uploaded: {file.filename}")
+        return {"status": "success", "filename": file.filename}
+    except Exception as e:
+        logger.error(f"Upload failed: {str(e)}")
+        raise` },
+                    { type: 'file-create', filename: 'backend/app/utils/error_logger.py', desc: '에러 로거 유틸' },
+                    { type: 'code', code: `import logging
+from datetime import datetime
+
+class ErrorLogger:
+    def __init__(self, log_file="errors.log"):
+        self.logger = logging.getLogger("error_logger")
+        handler = logging.FileHandler(log_file)
+        handler.setFormatter(logging.Formatter(
+            '%(asctime)s | %(levelname)s | %(message)s'
+        ))
+        self.logger.addHandler(handler)
+    
+    def log_error(self, error, context=""):
+        self.logger.error(f"{context}: {str(error)}")
+    
+    def get_recent_errors(self, n=10):
+        # Read last n errors from log file
+        pass` },
+                    { type: 'response', text: '\n<strong>✅ 개발 진행 상황</strong>' },
+                    { type: 'list', items: [
+                        '✓ FastAPI 앱 구조 생성',
+                        '✓ 파일 업로드 API 구현',
+                        '✓ 에러 로깅 시스템 추가',
+                        '→ 다음: 데이터 분석 로직 구현'
+                    ]},
+                    { type: 'success', text: '✨ 백엔드 기본 구조 완료! tasks.md를 업데이트했습니다.' }
+                ]
+            },
+            6: {
+                title: '📦 Phase 6: 패키징 & 테스트',
+                desc: 'Windows 원클릭 설치 패키지를 만들고, 설치/사용 매뉴얼을 작성한 후 테스트합니다.',
+                prompt: `Windows에서 실행되는 것을 기준으로:
+- 원클릭으로 실행 가능한 설치 패키지 만들어줘
+- 설치법, 사용법이 적힌 매뉴얼 만들어줘
+- 이 환경에 설치해서 테스트하고 문제 있으면 고쳐줘`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+
+<span class="heading">## Phase 1-5: 완료</span>
+<span class="done">[x] 기획 ~ 개발 완료</span>
+
+<span class="heading">## Phase 6: 패키징 & 테스트</span>
+<span class="current">[ ] 설치 스크립트 작성</span>
+<span class="current">[ ] 사용자 매뉴얼 작성</span>
+<span class="pending">[ ] 설치 테스트</span>
+<span class="pending">[ ] 버그 수정</span>
+
+<span class="heading">## 배포 파일</span>
+<span class="dim">dist/
+├── install.bat
+├── start.bat
+├── MANUAL.md
+└── risk-analyzer-v1.0.zip</span>`,
+                contextPercent: 85,
+                script: [
+                    { type: 'user-input', text: 'Windows 원클릭 설치 패키지 만들어줘. 설치법, 사용법 매뉴얼도 만들고 테스트해줘.' },
+                    { type: 'thinking', text: 'Windows 배포 패키지를 구성 중...' },
+                    { type: 'file-create', filename: 'dist/install.bat', desc: '원클릭 설치 스크립트' },
+                    { type: 'code', code: `@echo off
+echo ================================
+echo  Risk Analyzer v1.0 Installer
+echo ================================
+echo.
+
+echo [1/4] Checking Python...
+python --version >nul 2>&1
+if errorlevel 1 (
+    echo Python not found! Please install Python 3.10+
+    pause
+    exit /b 1
+)
+
+echo [2/4] Installing backend dependencies...
+cd backend
+pip install -r requirements.txt
+
+echo [3/4] Installing frontend dependencies...
+cd ../frontend
+npm install
+
+echo [4/4] Setup complete!
+echo.
+echo Run 'start.bat' to launch the application.
+pause` },
+                    { type: 'file-create', filename: 'dist/start.bat', desc: '실행 스크립트' },
+                    { type: 'code', code: `@echo off
+echo Starting Risk Analyzer...
+echo.
+
+start cmd /k "cd backend && python -m uvicorn app.main:app --reload"
+timeout /t 3
+start cmd /k "cd frontend && npm run dev"
+
+echo.
+echo Application started!
+echo Open http://localhost:5173 in your browser
+pause` },
+                    { type: 'file-create', filename: 'dist/MANUAL.md', desc: '사용자 매뉴얼' },
+                    { type: 'code', code: `# Risk Analyzer - User Manual
+
+## 🚀 Installation
+
+### Requirements
+- Windows 10/11
+- Python 3.10+
+- Node.js 18+
+
+### Steps
+1. Extract risk-analyzer-v1.0.zip
+2. Double-click \`install.bat\`
+3. Wait for installation to complete
+
+## ▶️ How to Run
+1. Double-click \`start.bat\`
+2. Open http://localhost:5173
+
+## 📊 Usage
+1. Upload CSV/Excel file
+2. Click "Analyze" button
+3. View results on dashboard
+4. Download PDF report` },
+                    { type: 'response', text: '\n<strong>🧪 설치 테스트 실행 중...</strong>' },
+                    { type: 'code', code: `> install.bat
+
+[1/4] Checking Python... OK (3.11.5)
+[2/4] Installing backend... OK
+[3/4] Installing frontend... OK
+[4/4] Setup complete!` },
+                    { type: 'response', text: '\n<strong>🐛 발견된 문제</strong>' },
+                    { type: 'list', items: [
+                        '⚠️ CORS 설정 누락 → 수정 완료',
+                        '⚠️ 포트 충돌 가능성 → 체크 로직 추가'
+                    ]},
+                    { type: 'success', text: '✨ 패키징 완료! dist/ 폴더에서 배포 파일을 확인하세요.' }
+                ]
+            },
+            7: {
+                title: '🧠 Phase 7: 컨텍스트 관리',
+                desc: 'AI의 컨텍스트 윈도우가 가득 차면 성능이 저하됩니다. tasks.md를 활용한 세션 관리 방법을 배웁니다.',
+                prompt: `컨텍스트가 많이 찼어. 
+새 세션을 시작하려고 하는데, 
+tasks.md에 현재까지 진행상황 정리해줘.
+다음 세션에서 이어서 작업할 수 있게.`,
+                tasks: `<span class="heading"># 프로젝트: 웹 기반 데이터 분석 도구</span>
+<span class="dim">Last Updated: 2024-01-15 14:30</span>
+
+<span class="heading">## ✅ 완료된 작업</span>
+<span class="done">[x] Phase 1: 아이디어 검토, 개발계획</span>
+<span class="done">[x] Phase 2: 기술스택 (React+FastAPI)</span>
+<span class="done">[x] Phase 3: PRD/TRD 문서화</span>
+<span class="done">[x] Phase 4: 상세 요건서 작성</span>
+<span class="done">[x] Phase 5: 백엔드 80% 완료</span>
+<span class="done">[x] Phase 6: 패키징 스크립트</span>
+
+<span class="heading">## 🔄 진행 중</span>
+<span class="current">[ ] 프론트엔드 대시보드 UI</span>
+<span class="current">[ ] 차트 컴포넌트 구현</span>
+
+<span class="heading">## 📝 다음 세션 작업</span>
+<span class="pending">1. RiskChart.jsx 구현</span>
+<span class="pending">2. API 연동 테스트</span>
+<span class="pending">3. PDF 리포트 기능</span>
+
+<span class="heading">## 💡 메모</span>
+<span class="dim">- Recharts 라이브러리 사용
+- 파일 위치: frontend/src/components/
+- 참고: docs/FRONTEND_SPEC.md</span>`,
+                contextPercent: 95,
+                script: [
+                    { type: 'response', text: '⚠️ <strong>컨텍스트 윈도우 경고</strong>' },
+                    { type: 'response', text: '현재 컨텍스트 사용량이 95%입니다. 성능 저하가 발생할 수 있습니다.' },
+                    { type: 'user-input', text: '컨텍스트 많이 찼네. 새 세션 시작하려고 해. tasks.md에 현재 진행상황 정리해줘.' },
+                    { type: 'thinking', text: '프로젝트 전체 진행상황을 요약 중...' },
+                    { type: 'response', text: '📝 tasks.md를 업데이트합니다.' },
+                    { type: 'code', code: `# Project: Risk Analyzer
+# Session Handoff Notes - 2024-01-15
+
+## ✅ Completed
+- [x] Planning & Documentation (Phase 1-4)
+- [x] Backend core (FastAPI + SQLite)
+- [x] File upload API
+- [x] Error logging system
+- [x] Install scripts (install.bat, start.bat)
+
+## 🔄 In Progress  
+- [ ] Frontend Dashboard (70%)
+- [ ] RiskChart component
+
+## 📋 Next Session TODO
+1. Complete RiskChart.jsx
+   - File: frontend/src/components/RiskChart.jsx
+   - Use: Recharts library
+   
+2. Connect API endpoints
+   - Test: POST /api/upload
+   - Test: GET /api/analyze
+   
+3. PDF report generation
+
+## 📁 Key Files
+- docs/PRD.md - Product requirements
+- docs/FRONTEND_SPEC.md - UI specs
+- backend/app/main.py - API entry point` },
+                    { type: 'response', text: '\n<strong>🔄 새 세션 시작 방법</strong>' },
+                    { type: 'code', code: `# 새 세션에서 이렇게 시작하세요:
+
+gemini> tasks.md 파일 읽어줘
+
+gemini> 이어서 프론트엔드 대시보드 개발해줘.
+        RiskChart 컴포넌트부터 시작해.` },
+                    { type: 'response', text: '\n<strong>💡 컨텍스트 관리 팁</strong>' },
+                    { type: 'list', items: [
+                        '작업 단위로 tasks.md 업데이트하기',
+                        '70% 이상 차면 세션 정리 고려',
+                        '중요 결정사항은 메모로 남기기',
+                        '파일 경로와 참고 문서 기록하기'
+                    ]},
+                    { type: 'success', text: '✨ tasks.md 업데이트 완료! 이제 새 세션을 시작해도 됩니다.' }
+                ]
+            }
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            switchPhase(1);
+        });
+
+        function switchPhase(phase) {
+            currentPhase = phase;
+            isPlaying = false;
+
+            // Update nav buttons
+            document.querySelectorAll('.phase-btn').forEach(btn => {
+                const btnPhase = parseInt(btn.dataset.phase);
+                btn.classList.remove('active', 'completed');
+                if (btnPhase === phase) {
+                    btn.classList.add('active');
+                } else if (btnPhase < phase) {
+                    btn.classList.add('completed');
+                }
+            });
+
+            // Update phase info
+            updatePhaseInfo(phase);
+
+            // Update tasks panel
+            updateTasksPanel(phase);
+
+            // Reset terminal
+            resetTerminal(phase);
+
+            // Update badge
+            document.getElementById('terminalBadge').textContent = `Phase ${phase}`;
+        }
+
+        function updatePhaseInfo(phase) {
+            const data = phases[phase];
+            const container = document.getElementById('phaseInfoContent');
+            
+            container.innerHTML = `
+                <div class="phase-info">
+                    <div class="phase-title">${data.title}</div>
+                    <p class="phase-desc">${data.desc}</p>
+                </div>
+                
+                <div class="prompt-box">
+                    <div class="prompt-box-title">💬 입력할 프롬프트</div>
+                    <div class="prompt-text">${escapeHtml(data.prompt)}</div>
+                </div>
+
+                <div class="tip-box">
+                    <h4>💡 이 단계의 핵심</h4>
+                    <p>${getPhaseHint(phase)}</p>
+                </div>
+            `;
+        }
+
+        function getPhaseHint(phase) {
+            const hints = {
+                1: 'AI에게 아이디어를 설명하고 타당성을 검토받으세요. 구체적일수록 좋은 계획이 나옵니다.',
+                2: 'Windows 환경과 AI 친화적 구조를 강조하세요. Docker 없이 실행되어야 합니다.',
+                3: 'PRD/TRD는 이후 개발의 기준이 됩니다. 부분 개발 summary 지침을 꼭 포함하세요.',
+                4: '프론트엔드/백엔드 문서를 분리하면 집중적인 개발이 가능합니다.',
+                5: '문서를 참조하며 단계별로 개발하세요. 에러 로그는 디버깅에 필수입니다.',
+                6: '설치/실행이 간단해야 합니다. bat 파일로 원클릭 실행을 구현하세요.',
+                7: 'tasks.md에 진행상황을 기록하면 새 세션에서도 작업을 이어갈 수 있습니다!'
+            };
+            return hints[phase] || '';
+        }
+
+        function updateTasksPanel(phase) {
+            const data = phases[phase];
+            document.getElementById('tasksContent').innerHTML = data.tasks;
+            
+            document.getElementById('contextMeterFill').style.width = data.contextPercent + '%';
+            document.getElementById('contextPercent').textContent = data.contextPercent + '% 사용 중';
+
+            // Change color based on percentage
+            const meter = document.getElementById('contextMeterFill');
+            if (data.contextPercent > 80) {
+                meter.style.background = '#ea4335';
+            } else if (data.contextPercent > 60) {
+                meter.style.background = 'linear-gradient(90deg, #fbbc04, #ea4335)';
+            } else {
+                meter.style.background = 'linear-gradient(90deg, #34a853, #fbbc04)';
+            }
+        }
+
+        function resetTerminal(phase) {
+            document.getElementById('terminalBody').innerHTML = `
+                <div class="terminal-line"><span class="info-msg">╭─────────────────────────────────────╮</span></div>
+                <div class="terminal-line"><span class="info-msg">│    ✨ Welcome to Gemini CLI ✨     │</span></div>
+                <div class="terminal-line"><span class="info-msg">╰─────────────────────────────────────╯</span></div>
+                <div class="terminal-line"></div>
+                <div class="terminal-line"><span class="success-msg">✓ Project: Risk Analyzer</span></div>
+                <div class="terminal-line"><span class="dim">Working directory: C:\\Projects\\risk-analyzer</span></div>
+                <div class="terminal-line"></div>
+                <div class="terminal-line"><span class="gemini-prompt">gemini&gt;</span> <span class="cursor"></span></div>
+            `;
+
+            document.getElementById('playBtn').disabled = false;
+            document.getElementById('playBtn').innerHTML = '▶️ 데모 실행';
+        }
+
+        function resetPhase() {
+            switchPhase(currentPhase);
+        }
+
+        async function playPhase() {
+            if (isPlaying) return;
+            isPlaying = true;
+
+            const playBtn = document.getElementById('playBtn');
+            playBtn.disabled = true;
+            playBtn.innerHTML = '⏳ 실행 중...';
+
+            const data = phases[currentPhase];
+            const terminal = document.getElementById('terminalBody');
+            const speed = parseInt(document.getElementById('speedSelect').value);
+
+            // Remove cursor
+            const cursor = terminal.querySelector('.cursor');
+            if (cursor) cursor.remove();
+
+            for (const item of data.script) {
+                await renderItem(terminal, item, speed);
+                await sleep(speed * 0.4);
+            }
+
+            // Final prompt
+            const finalLine = document.createElement('div');
+            finalLine.className = 'terminal-line';
+            finalLine.innerHTML = '<span class="gemini-prompt">gemini&gt;</span> <span class="cursor"></span>';
+            terminal.appendChild(finalLine);
+
+            playBtn.innerHTML = '✅ 완료';
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        async function renderItem(terminal, item, speed) {
+            const line = document.createElement('div');
+            line.className = 'terminal-line';
+
+            switch (item.type) {
+                case 'user-input':
+                    line.innerHTML = `<span class="gemini-prompt">gemini&gt;</span> <span class="user-input">${escapeHtml(item.text)}</span>`;
+                    terminal.appendChild(line);
+                    await sleep(speed);
+                    break;
+
+                case 'thinking':
+                    line.innerHTML = `<span class="gemini-thinking">🤔 ${escapeHtml(item.text)}</span><span class="typing-dots"><span></span><span></span><span></span></span>`;
+                    terminal.appendChild(line);
+                    await sleep(speed * 1.2);
+                    line.querySelector('.typing-dots')?.remove();
+                    break;
+
+                case 'response':
+                    terminal.appendChild(document.createElement('div'));
+                    line.innerHTML = `<span class="gemini-response">${item.text}</span>`;
+                    terminal.appendChild(line);
+                    await sleep(speed * 0.6);
+                    break;
+
+                case 'list':
+                    for (const listItem of item.items) {
+                        const li = document.createElement('div');
+                        li.className = 'terminal-line';
+                        li.innerHTML = `<span class="gemini-response">  • ${escapeHtml(listItem)}</span>`;
+                        terminal.appendChild(li);
+                        await sleep(speed * 0.25);
+                    }
+                    break;
+
+                case 'code':
+                    const codeBlock = document.createElement('div');
+                    codeBlock.className = 'code-block-term';
+                    codeBlock.innerHTML = `<code>${escapeHtml(item.code)}</code>`;
+                    terminal.appendChild(codeBlock);
+                    await sleep(speed * 1.5);
+                    break;
+
+                case 'file-create':
+                    line.innerHTML = `<span class="file-created">📄 Created: ${item.filename}</span> <span class="dim">(${item.desc})</span>`;
+                    terminal.appendChild(line);
+                    await sleep(speed * 0.5);
+                    break;
+
+                case 'file-tree':
+                    const tree = document.createElement('div');
+                    tree.className = 'file-tree';
+                    tree.innerHTML = item.files.map(f => {
+                        const cls = f.type === 'folder' ? 'folder' : (f.new ? 'new' : '');
+                        const icon = f.type === 'folder' ? '📁' : '📄';
+                        return `<div class="file-item ${cls}"><span class="icon">${icon}</span>${f.name}</div>`;
+                    }).join('');
+                    terminal.appendChild(tree);
+                    await sleep(speed);
+                    break;
+
+                case 'success':
+                    terminal.appendChild(document.createElement('div'));
+                    line.innerHTML = `<span class="success-msg">${escapeHtml(item.text)}</span>`;
+                    terminal.appendChild(line);
+                    break;
+            }
+
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>

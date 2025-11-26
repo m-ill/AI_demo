@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도면 분석 사례 - 설계 변경 자동 추적</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 15px;
+            height: 100vh;
+        }
+        
+        .main-container {
+            display: flex;
+            gap: 15px;
+            height: 100%;
+            max-height: 100%;
+        }
+        
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+        }
+        
+        .right-panel {
+            width: 380px;
+            flex-shrink: 0;
+        }
+        
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .title-section h1 {
+            color: #1a365d;
+            font-size: 1.5rem;
+            margin-bottom: 2px;
+        }
+        
+        .subtitle {
+            color: #4a5568;
+            font-size: 0.85rem;
+        }
+        
+        /* Step Control */
+        .step-control {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .step-btn {
+            padding: 8px 20px;
+            font-size: 0.85rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        .step-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .next-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .next-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .reset-btn {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+        
+        .reset-btn:hover:not(:disabled) {
+            background: #cbd5e0;
+        }
+        
+        /* Process Flow */
+        .process-flow {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .process-step {
+            background: #f8fafc;
+            padding: 8px 14px;
+            border-radius: 8px;
+            text-align: center;
+            min-width: 100px;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .process-step-icon {
+            font-size: 1.3rem;
+            margin-bottom: 2px;
+        }
+        
+        .process-step-label {
+            font-size: 0.75rem;
+            color: #4a5568;
+            font-weight: 500;
+        }
+        
+        .process-arrow {
+            font-size: 1rem;
+            color: #a0aec0;
+        }
+        
+        .step-active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #f6f8ff 0%, #eef2ff 100%);
+            transform: scale(1.05);
+        }
+        
+        .step-complete {
+            border-color: #48bb78;
+            background: linear-gradient(135deg, #f0fff4 0%, #e6ffed 100%);
+        }
+        
+        .step-waiting {
+            opacity: 0.5;
+        }
+        
+        /* Content Area */
+        .content-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 0;
+        }
+        
+        /* Comparison Section */
+        .comparison-section {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .revision-card {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            flex: 1;
+            max-width: 400px;
+        }
+        
+        .revision-card.rev-b {
+            border: 2px solid #3182ce;
+        }
+        
+        .revision-header {
+            font-weight: bold;
+            font-size: 0.95rem;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .revision-header.rev-b {
+            color: #3182ce;
+        }
+        
+        .drawing-area {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            height: 160px;
+            position: relative;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        
+        .wall-top {
+            position: absolute;
+            top: 25px;
+            left: 20px;
+            right: 20px;
+            height: 5px;
+            background: #2d3748;
+        }
+        
+        .wall-bottom {
+            position: absolute;
+            bottom: 25px;
+            left: 20px;
+            right: 20px;
+            height: 5px;
+            background: #2d3748;
+        }
+        
+        .column {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: #cbd5e0;
+            border: 2px solid #4a5568;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+            transition: all 0.5s ease;
+        }
+        
+        .column.detected {
+            box-shadow: 0 0 0 3px #667eea, 0 0 12px rgba(102, 126, 234, 0.5);
+        }
+        
+        .column.changed {
+            background: repeating-linear-gradient(
+                45deg,
+                #fed7d7,
+                #fed7d7 4px,
+                #fff5f5 4px,
+                #fff5f5 8px
+            );
+            border: 2px solid #e53e3e;
+        }
+        
+        .column-label {
+            font-size: 0.65rem;
+            color: #718096;
+            margin-top: 2px;
+        }
+        
+        .column-label.changed {
+            color: #e53e3e;
+            font-weight: bold;
+        }
+        
+        .door {
+            position: absolute;
+            top: 25px;
+            width: 40px;
+            height: 3px;
+            background: white;
+            transition: all 0.5s ease;
+        }
+        
+        .door::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 0;
+            width: 40px;
+            height: 28px;
+            border: 2px dashed #4a5568;
+            border-top: none;
+            border-radius: 0 0 40px 0;
+        }
+        
+        .door.detected {
+            box-shadow: 0 0 0 2px #667eea;
+        }
+        
+        .door.detected::after {
+            border-color: #667eea;
+        }
+        
+        .door.moved::before {
+            content: 'Moved';
+            position: absolute;
+            top: -16px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #dd6b20;
+            font-size: 0.65rem;
+            font-weight: bold;
+        }
+        
+        .door.moved::after {
+            border-color: #dd6b20;
+        }
+        
+        .move-indicator {
+            position: absolute;
+            top: 10px;
+            color: #dd6b20;
+            font-size: 0.65rem;
+            font-weight: bold;
+            display: none;
+        }
+        
+        .compare-icon {
+            font-size: 2rem;
+            color: #667eea;
+            flex-shrink: 0;
+        }
+        
+        /* Results Section */
+        .results-section {
+            background: white;
+            border-radius: 10px;
+            padding: 12px 15px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.4s ease;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .results-section.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .results-title {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #2d3748;
+        }
+        
+        .time-saving {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f0fff4;
+            padding: 6px 12px;
+            border-radius: 15px;
+            border: 2px solid #48bb78;
+        }
+        
+        .time-saving-circle {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: conic-gradient(#48bb78 0deg, #48bb78 324deg, #e2e8f0 324deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .time-saving-circle::before {
+            content: '';
+            width: 22px;
+            height: 22px;
+            background: #f0fff4;
+            border-radius: 50%;
+            position: absolute;
+        }
+        
+        .time-saving-text {
+            font-weight: bold;
+            color: #276749;
+            font-size: 0.8rem;
+            line-height: 1.2;
+        }
+        
+        .changes-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        
+        .changes-table th {
+            background: #2d3748;
+            color: white;
+            padding: 10px 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        
+        .changes-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .value-changed {
+            color: #e53e3e;
+            font-weight: bold;
+        }
+        
+        .change-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-left: 4px;
+        }
+        
+        .badge-increased {
+            background: #fed7d7;
+            color: #c53030;
+        }
+        
+        .badge-moved {
+            background: #feebc8;
+            color: #c05621;
+        }
+        
+        /* Placeholder for results */
+        .results-placeholder {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #a0aec0;
+            font-size: 0.9rem;
+        }
+        
+        /* Chatbot Panel */
+        .chatbot-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .chatbot-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 15px;
+            border-radius: 12px 12px 0 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .chatbot-avatar {
+            width: 36px;
+            height: 36px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        
+        .chatbot-title {
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        
+        .chatbot-subtitle {
+            font-size: 0.7rem;
+            opacity: 0.8;
+        }
+        
+        .chatbot-status {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.75rem;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #48bb78;
+            border-radius: 50%;
+        }
+        
+        .status-dot.thinking {
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .chatbot-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .message {
+            max-width: 95%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            line-height: 1.45;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.ai {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            align-self: flex-start;
+            border-bottom-left-radius: 3px;
+        }
+        
+        .message.system {
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            align-self: center;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #5b21b6;
+            padding: 8px 12px;
+        }
+        
+        .message.thinking {
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+        }
+        
+        .message.result {
+            background: #f0fff4;
+            border: 1px solid #86efac;
+        }
+        
+        .message-header {
+            font-weight: bold;
+            color: #553c9a;
+            font-size: 0.75rem;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px;
+            align-self: flex-start;
+        }
+        
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: #a0aec0;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typing {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+        
+        .code-block {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 8px;
+            border-radius: 5px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.7rem;
+            margin-top: 6px;
+            overflow-x: auto;
+        }
+        
+        .highlight {
+            color: #fbbf24;
+        }
+        
+        .step-indicator {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #667eea;
+            color: white;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        
+        /* Custom scrollbar */
+        .chatbot-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .chatbot-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+        
+        .chatbot-messages::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+        
+        .chatbot-messages::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- Left Panel -->
+        <div class="left-panel">
+            <!-- Header -->
+            <div class="header">
+                <div class="title-section">
+                    <h1>🏗️ 도면 분석 사례 2 – 설계 변경 자동 추적</h1>
+                    <p class="subtitle">Automated Revision Check: Object-based Diff (Rev.A vs Rev.B)</p>
+                </div>
+                <div class="step-control">
+                    <button class="step-btn reset-btn" id="resetBtn" onclick="resetDemo()">🔄 초기화</button>
+                    <button class="step-btn next-btn" id="nextBtn" onclick="nextStep()">▶️ 다음 단계</button>
+                </div>
+            </div>
+            
+            <!-- Process Flow -->
+            <div class="process-flow">
+                <div class="process-step step-waiting" id="step1">
+                    <div class="process-step-icon">📄</div>
+                    <div class="process-step-label">STEP 1: 도면 입력</div>
+                </div>
+                <div class="process-arrow">→</div>
+                <div class="process-step step-waiting" id="step2">
+                    <div class="process-step-icon">👁️</div>
+                    <div class="process-step-label">STEP 2: CV 객체 인식</div>
+                </div>
+                <div class="process-arrow">→</div>
+                <div class="process-step step-waiting" id="step3">
+                    <div class="process-step-icon">🤖</div>
+                    <div class="process-step-label">STEP 3: LLM 분석</div>
+                </div>
+                <div class="process-arrow">→</div>
+                <div class="process-step step-waiting" id="step4">
+                    <div class="process-step-icon">📊</div>
+                    <div class="process-step-label">STEP 4: 이력 생성</div>
+                </div>
+            </div>
+            
+            <!-- Content Area -->
+            <div class="content-area">
+                <!-- Comparison Section -->
+                <div class="comparison-section">
+                    <div class="revision-card">
+                        <div class="revision-header">Rev. A (2024.01.15)</div>
+                        <div class="drawing-area">
+                            <div class="wall-top"></div>
+                            <div class="door" id="door-a" style="left: 160px;"></div>
+                            <div class="column" id="column-a" style="left: 40px; top: 65px;">
+                                C1
+                                <span class="column-label" id="column-a-label">8-D25</span>
+                            </div>
+                            <div class="wall-bottom"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="compare-icon">⇄</div>
+                    
+                    <div class="revision-card rev-b">
+                        <div class="revision-header rev-b">Rev. B (2024.02.10)</div>
+                        <div class="drawing-area">
+                            <div class="wall-top"></div>
+                            <div class="door" id="door-b" style="left: 160px;"></div>
+                            <div class="move-indicator" id="move-indicator" style="right: 35px;">+500</div>
+                            <div class="column" id="column-b" style="left: 40px; top: 65px;">
+                                C1
+                                <span class="column-label" id="column-b-label">8-D25</span>
+                            </div>
+                            <div class="wall-bottom"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Results Section -->
+                <div class="results-section" id="resultsSection">
+                    <div class="results-header">
+                        <div class="results-title">📋 Detected Changes (변경 이력)</div>
+                        <div class="time-saving" id="timeSaving" style="display: none;">
+                            <div class="time-saving-circle"></div>
+                            <div class="time-saving-text">
+                                Time Saving<br>
+                                <span style="font-size: 1rem;">90%</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="results-placeholder" id="resultsPlaceholder">
+                        AI 분석을 시작하면 변경 이력이 여기에 표시됩니다
+                    </div>
+                    
+                    <table class="changes-table" id="changesTable" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>Object ID</th>
+                                <th>Type</th>
+                                <th>Rev. A</th>
+                                <th>Rev. B</th>
+                                <th>Impact Analysis</th>
+                            </tr>
+                        </thead>
+                        <tbody id="changesTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Panel - Chatbot -->
+        <div class="right-panel">
+            <div class="chatbot-panel">
+                <div class="chatbot-header">
+                    <div class="chatbot-avatar">🤖</div>
+                    <div>
+                        <div class="chatbot-title">AI Analysis Agent</div>
+                        <div class="chatbot-subtitle">Construction Drawing Analyzer</div>
+                    </div>
+                    <div class="chatbot-status">
+                        <div class="status-dot" id="statusDot"></div>
+                        <span id="statusText">대기 중</span>
+                    </div>
+                </div>
+                <div class="chatbot-messages" id="chatMessages">
+                    <div class="message system">
+                        <span class="step-indicator">시작</span><br>
+                        "다음 단계" 버튼을 클릭하여<br>AI 분석을 시작하세요
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentStep = 0;
+        const totalSteps = 4;
+        let isProcessing = false;
+        
+        // Show results section initially
+        document.getElementById('resultsSection').classList.add('visible');
+        
+        async function nextStep() {
+            if (isProcessing || currentStep >= totalSteps) return;
+            isProcessing = true;
+            
+            currentStep++;
+            document.getElementById('nextBtn').disabled = true;
+            setStatus('분석 중...', true);
+            
+            switch(currentStep) {
+                case 1:
+                    await executeStep1();
+                    break;
+                case 2:
+                    await executeStep2();
+                    break;
+                case 3:
+                    await executeStep3();
+                    break;
+                case 4:
+                    await executeStep4();
+                    break;
+            }
+            
+            isProcessing = false;
+            
+            if (currentStep < totalSteps) {
+                document.getElementById('nextBtn').disabled = false;
+                setStatus('대기 중', false);
+            } else {
+                document.getElementById('nextBtn').disabled = true;
+                document.getElementById('nextBtn').textContent = '✅ 완료';
+                setStatus('완료', false);
+            }
+        }
+        
+        async function executeStep1() {
+            updateStepUI(1, 'active');
+            
+            addMessage('system', `<span class="step-indicator">STEP 1</span> 도면 입력`);
+            await sleep(400);
+            
+            showTyping();
+            await sleep(800);
+            hideTyping();
+            
+            addMessage('ai', `
+                <div class="message-header">📄 도면 파일 수신</div>
+                두 개의 도면 리비전을 수신했습니다:
+                <div class="code-block">
+Rev.A: drawing_2024.01.15.dwg
+Rev.B: drawing_2024.02.10.dwg
+                </div>
+            `);
+            
+            await sleep(600);
+            showTyping();
+            await sleep(600);
+            hideTyping();
+            
+            addMessage('ai', `
+                <div class="message-header">🔍 메타데이터 확인</div>
+                • 변경 간격: <strong>26일</strong><br>
+                • 파일 크기 변화: +12KB<br>
+                → 구조 변경 감지됨
+            `);
+            
+            updateStepUI(1, 'complete');
+        }
+        
+        async function executeStep2() {
+            updateStepUI(2, 'active');
+            
+            addMessage('system', `<span class="step-indicator">STEP 2</span> CV 객체 인식`);
+            await sleep(400);
+            
+            showTyping();
+            await sleep(800);
+            hideTyping();
+            
+            addMessage('ai', `
+                <div class="message-header">👁️ Computer Vision 실행</div>
+                YOLO 기반 객체 탐지 시작...
+                <div class="code-block">
+model.detect(rev_a)
+model.detect(rev_b)
+                </div>
+            `);
+            
+            // Highlight objects
+            document.getElementById('column-a').classList.add('detected');
+            document.getElementById('column-b').classList.add('detected');
+            await sleep(500);
+            document.getElementById('door-a').classList.add('detected');
+            document.getElementById('door-b').classList.add('detected');
+            
+            await sleep(600);
+            showTyping();
+            await sleep(700);
+            hideTyping();
+            
+            addMessage('ai', `
+                <div class="message-header">📦 탐지 결과</div>
+                <strong>Rev.A:</strong> Column(C1), Door(#101)<br>
+                <strong>Rev.B:</strong> Column(C1), Door(#101)<br>
+                → 객체 매칭 완료
+            `);
+            
+            await sleep(400);
+            addMessage('thinking', `
+                <div class="message-header">💭 변경 감지</div>
+                • C1 → 위치 동일, 속성 비교 필요<br>
+                • Door #101 → <span class="highlight">위치 변경!</span>
+            `);
+            
+            updateStepUI(2, 'complete');
+        }
+        
+        async function executeStep3() {
+            updateStepUI(3, 'active');
+            
+            addMessage('system', `<span class="step-indicator">STEP 3</span> LLM 분석`);
+            await sleep(400);
+            
+            showTyping();
+            await sleep(1000);
+            hideTyping();
+            
+            addMessage('ai', `
+                <div class="message-header">🤖 LLM 프롬프트 구성</div>
+                CV 결과 기반 상세 분석 요청 생성...
+                <div class="code-block">
+"두 리비전의 변경사항 분석 및
+구조적 영향도 평가 요청"
+                </div>
+            `);
+            
+            await sleep(800);
+            showTyping();
+            await sleep(1200);
+            hideTyping();
+            
+            // Show column change
+            document.getElementById('column-b').classList.remove('detected');
+            document.getElementById('column-b').classList.add('changed');
+            document.getElementById('column-b-label').textContent = '10-D25';
+            document.getElementById('column-b-label').classList.add('changed');
+            
+            addMessage('thinking', `
+                <div class="message-header">💭 C1 Column 분석</div>
+                • 기존: 8-D25 → 변경: 10-D25<br>
+                • <span class="highlight">철근량 25% 증가</span><br>
+                🔎 내진설계 기준 강화 추정
+            `);
+            
+            await sleep(800);
+            showTyping();
+            await sleep(1000);
+            hideTyping();
+            
+            // Show door move
+            document.getElementById('door-b').classList.remove('detected');
+            document.getElementById('door-b').style.left = '240px';
+            document.getElementById('door-b').classList.add('moved');
+            document.getElementById('move-indicator').style.display = 'block';
+            
+            addMessage('thinking', `
+                <div class="message-header">💭 Door #101 분석</div>
+                • X=2000 → X=2500 <span class="highlight">(+500mm)</span><br>
+                🔎 MEP 배관 경로 재검토 필요
+            `);
+            
+            updateStepUI(3, 'complete');
+        }
+        
+        async function executeStep4() {
+            updateStepUI(4, 'active');
+            
+            addMessage('system', `<span class="step-indicator">STEP 4</span> 변경 이력 생성`);
+            await sleep(400);
+            
+            showTyping();
+            await sleep(800);
+            hideTyping();
+            
+            addMessage('ai', `
+                <div class="message-header">📊 변경 이력 문서 생성</div>
+                분석 결과를 구조화된 형태로 변환합니다...
+            `);
+            
+            // Show results table
+            document.getElementById('resultsPlaceholder').style.display = 'none';
+            document.getElementById('changesTable').style.display = 'table';
+            document.getElementById('timeSaving').style.display = 'flex';
+            
+            await sleep(400);
+            
+            const tableBody = document.getElementById('changesTableBody');
+            
+            const row1 = createTableRow(
+                'C1 Column', 'Rebar Spec', '8-D25', '10-D25',
+                'Increased', '물량 증가, 간섭 검토 필요'
+            );
+            tableBody.appendChild(row1);
+            
+            await sleep(400);
+            
+            const row2 = createTableRow(
+                'Door #101', 'Position', 'X=2000', 'X=2500',
+                'Moved', '벽체 개구부 위치 변경'
+            );
+            tableBody.appendChild(row2);
+            
+            await sleep(600);
+            showTyping();
+            await sleep(800);
+            hideTyping();
+            
+            addMessage('result', `
+                <div class="message-header">✅ 분석 완료</div>
+                <strong>2건 변경사항</strong> 자동 감지<br><br>
+                📌 권장 조치:<br>
+                1. 물량 산출서 업데이트<br>
+                2. MEP 간섭체크 재실행<br><br>
+                ⏱️ 절감: <strong>~4시간 (90%↓)</strong>
+            `);
+            
+            updateStepUI(4, 'complete');
+        }
+        
+        function updateStepUI(stepNum, state) {
+            const step = document.getElementById(`step${stepNum}`);
+            step.classList.remove('step-waiting', 'step-active', 'step-complete');
+            step.classList.add(`step-${state}`);
+        }
+        
+        function addMessage(type, content) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const message = document.createElement('div');
+            message.className = `message ${type}`;
+            message.innerHTML = content;
+            messagesContainer.appendChild(message);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        function showTyping() {
+            const messagesContainer = document.getElementById('chatMessages');
+            const typing = document.createElement('div');
+            typing.className = 'typing-indicator';
+            typing.id = 'typingIndicator';
+            typing.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+            messagesContainer.appendChild(typing);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        function hideTyping() {
+            const typing = document.getElementById('typingIndicator');
+            if (typing) typing.remove();
+        }
+        
+        function setStatus(text, thinking) {
+            document.getElementById('statusText').textContent = text;
+            const dot = document.getElementById('statusDot');
+            if (thinking) {
+                dot.classList.add('thinking');
+            } else {
+                dot.classList.remove('thinking');
+            }
+        }
+        
+        function createTableRow(objectId, type, revA, revB, changeType, impact) {
+            const row = document.createElement('tr');
+            const badgeClass = changeType === 'Increased' ? 'badge-increased' : 'badge-moved';
+            row.innerHTML = `
+                <td><strong>${objectId}</strong></td>
+                <td>${type}</td>
+                <td>${revA}</td>
+                <td>
+                    <span class="value-changed">${revB}</span>
+                    <span class="change-badge ${badgeClass}">${changeType}</span>
+                </td>
+                <td>${impact}</td>
+            `;
+            row.style.animation = 'fadeIn 0.4s ease';
+            return row;
+        }
+        
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        function resetDemo() {
+            currentStep = 0;
+            isProcessing = false;
+            
+            // Reset steps
+            for (let i = 1; i <= 4; i++) {
+                const step = document.getElementById(`step${i}`);
+                step.classList.remove('step-active', 'step-complete');
+                step.classList.add('step-waiting');
+            }
+            
+            // Reset drawings
+            document.getElementById('column-a').classList.remove('detected');
+            document.getElementById('column-b').classList.remove('detected', 'changed');
+            document.getElementById('column-b-label').textContent = '8-D25';
+            document.getElementById('column-b-label').classList.remove('changed');
+            
+            document.getElementById('door-a').classList.remove('detected');
+            document.getElementById('door-b').classList.remove('detected', 'moved');
+            document.getElementById('door-b').style.left = '160px';
+            document.getElementById('move-indicator').style.display = 'none';
+            
+            // Reset results
+            document.getElementById('resultsPlaceholder').style.display = 'flex';
+            document.getElementById('changesTable').style.display = 'none';
+            document.getElementById('timeSaving').style.display = 'none';
+            document.getElementById('changesTableBody').innerHTML = '';
+            
+            // Reset chat
+            document.getElementById('chatMessages').innerHTML = `
+                <div class="message system">
+                    <span class="step-indicator">시작</span><br>
+                    "다음 단계" 버튼을 클릭하여<br>AI 분석을 시작하세요
+                </div>
+            `;
+            
+            // Reset button
+            document.getElementById('nextBtn').disabled = false;
+            document.getElementById('nextBtn').textContent = '▶️ 다음 단계';
+            
+            setStatus('대기 중', false);
+        }
+    </script>
+</body>
+</html>

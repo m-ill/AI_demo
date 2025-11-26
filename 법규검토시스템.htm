@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 기반 자동 법규 검토 데모</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+        }
+        
+        .wrapper {
+            width: 100vw;
+            height: 100vh;
+            aspect-ratio: 16/9;
+            max-height: 100vh;
+            max-width: calc(100vh * 16 / 9);
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            padding: 15px 25px;
+        }
+        
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            flex-shrink: 0;
+        }
+        
+        .header-left h1 {
+            font-size: 1.4em;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header-left p {
+            color: #8892b0;
+            font-size: 0.85em;
+        }
+        
+        /* Step Controls */
+        .step-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        
+        .step-btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .step-btn.prev {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+        }
+        
+        .step-btn.next {
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            color: #1a1a2e;
+        }
+        
+        .step-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+        }
+        
+        .step-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .step-indicator {
+            display: flex;
+            gap: 6px;
+            margin: 0 15px;
+        }
+        
+        .step-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            transition: all 0.3s;
+        }
+        
+        .step-dot.active {
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+        }
+        
+        .step-dot.done {
+            background: #00d4ff;
+        }
+        
+        .step-label {
+            font-size: 0.85em;
+            color: #8892b0;
+            min-width: 120px;
+            text-align: center;
+        }
+        
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1.2fr 1fr;
+            grid-template-rows: 1fr auto;
+            gap: 15px;
+            min-height: 0;
+            padding-top: 10px;
+        }
+        
+        .panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .panel-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            flex-shrink: 0;
+        }
+        
+        .panel-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1em;
+        }
+        
+        .regulation-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
+        .ai-icon { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        .bim-icon { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+        
+        .panel-title {
+            font-size: 0.95em;
+            font-weight: 600;
+        }
+        
+        .panel-subtitle {
+            font-size: 0.7em;
+            color: #8892b0;
+        }
+        
+        .panel-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 0;
+            overflow: hidden;
+        }
+        
+        /* Regulation Panel */
+        .regulation-box {
+            background: #fff;
+            color: #333;
+            border-radius: 6px;
+            padding: 10px;
+            font-size: 0.72em;
+            line-height: 1.5;
+            flex-shrink: 0;
+        }
+        
+        .regulation-box .title {
+            font-weight: bold;
+            color: #1a5fb4;
+            margin-bottom: 6px;
+            font-size: 1.05em;
+        }
+        
+        .highlight {
+            background: #ffeb3b;
+            padding: 1px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        
+        .arrow-label {
+            text-align: center;
+            font-size: 0.75em;
+            color: #667eea;
+            padding: 4px 0;
+            opacity: 0;
+            transition: opacity 0.5s;
+            flex-shrink: 0;
+        }
+        
+        .arrow-label.visible {
+            opacity: 1;
+        }
+        
+        .ontology-box {
+            background: rgba(102, 126, 234, 0.2);
+            border: 1px solid #667eea;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.68em;
+            line-height: 1.4;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.5s ease;
+            flex: 1;
+            overflow: auto;
+        }
+        
+        .ontology-box.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .keyword { color: #ff79c6; }
+        .property { color: #8be9fd; }
+        .value { color: #50fa7b; }
+        .comment { color: #6272a4; }
+        
+        /* BIM Panel */
+        .bim-viewer {
+            background: #1e1e2e;
+            border-radius: 6px;
+            padding: 10px;
+            height: 110px;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        
+        .bim-element {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 75px;
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+        }
+        
+        .bim-element .id {
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        
+        .bim-element .thickness {
+            background: #e74c3c;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7em;
+            margin-top: 5px;
+        }
+        
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #00ff88, transparent);
+            animation: scan 2s linear infinite;
+            opacity: 0;
+        }
+        
+        .scan-line.active { opacity: 1; }
+        
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+        
+        .cv-output {
+            background: rgba(79, 172, 254, 0.2);
+            border: 1px solid #4facfe;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.68em;
+            line-height: 1.4;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.5s ease;
+            flex: 1;
+            overflow: auto;
+        }
+        
+        .cv-output.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* AI Panel */
+        .ai-header-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+        
+        .ai-brain {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4em;
+            position: relative;
+            flex-shrink: 0;
+        }
+        
+        .ai-brain.thinking::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            border-top-color: #00ff88;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+        
+        .ai-status {
+            font-size: 0.8em;
+            color: #8892b0;
+        }
+        
+        .ai-status.active {
+            color: #00ff88;
+        }
+        
+        .comparison-log {
+            background: #0d1117;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.65em;
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid #30363d;
+        }
+        
+        .log-entry {
+            margin-bottom: 4px;
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: all 0.3s ease;
+        }
+        
+        .log-entry.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        
+        .log-entry .time { color: #6e7681; }
+        .log-entry .action { color: #58a6ff; }
+        .log-entry .success { color: #3fb950; }
+        .log-entry .fail { color: #f85149; }
+        .log-entry .warn { color: #d29922; }
+        
+        /* Result Row */
+        .result-row {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 15px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+        
+        .result-row.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .result-stats-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 15px 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 25px;
+        }
+        
+        .result-title {
+            font-size: 1em;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        
+        .result-title span {
+            font-size: 0.75em;
+            color: #8892b0;
+            display: block;
+            font-weight: normal;
+        }
+        
+        .stats-row {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+        }
+        
+        .stat-box {
+            text-align: center;
+            padding: 10px 25px;
+            border-radius: 8px;
+        }
+        
+        .stat-box.passed { background: rgba(63, 185, 80, 0.2); border: 1px solid #3fb950; }
+        .stat-box.failed { background: rgba(248, 81, 73, 0.2); border: 1px solid #f85149; }
+        .stat-box.warning { background: rgba(210, 153, 34, 0.2); border: 1px solid #d29922; }
+        
+        .stat-number {
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+        
+        .stat-box.passed .stat-number { color: #3fb950; }
+        .stat-box.failed .stat-number { color: #f85149; }
+        .stat-box.warning .stat-number { color: #d29922; }
+        
+        .stat-label {
+            font-size: 0.75em;
+            color: #8892b0;
+        }
+        
+        .violation-panel {
+            background: rgba(248, 81, 73, 0.1);
+            border-radius: 12px;
+            padding: 12px 15px;
+            border: 1px solid rgba(248, 81, 73, 0.3);
+        }
+        
+        .violation-panel h3 {
+            color: #f85149;
+            font-size: 0.85em;
+            margin-bottom: 8px;
+        }
+        
+        .violation-item {
+            font-size: 0.72em;
+            margin-bottom: 6px;
+            padding: 6px 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+        }
+        
+        .violation-item .element-id {
+            font-weight: bold;
+            color: #fff;
+        }
+        
+        .violation-item .detail {
+            color: #f85149;
+            margin-top: 2px;
+        }
+        
+        /* Responsive for smaller screens */
+        @media (max-height: 700px) {
+            .wrapper { padding: 10px 20px; }
+            .panel { padding: 10px; }
+            .bim-viewer { height: 90px; }
+            .bim-element { width: 80px; height: 60px; }
+            .regulation-box { font-size: 0.65em; padding: 8px; }
+            .ontology-box, .cv-output { font-size: 0.6em; }
+            .comparison-log { font-size: 0.58em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <header>
+            <div class="header-left">
+                <h1>🏗️ AI 기반 자동 법규 검토 시스템</h1>
+                <p>From Manual Review to AI-Driven Compliance Check</p>
+            </div>
+            <div class="step-controls">
+                <button class="step-btn prev" onclick="prevStep()" id="prevBtn" disabled>← 이전</button>
+                <div class="step-indicator">
+                    <div class="step-dot active" id="dot0"></div>
+                    <div class="step-dot" id="dot1"></div>
+                    <div class="step-dot" id="dot2"></div>
+                    <div class="step-dot" id="dot3"></div>
+                </div>
+                <div class="step-label" id="stepLabel">Step 1: 법규 파싱</div>
+                <button class="step-btn next" onclick="nextStep()" id="nextBtn">다음 →</button>
+            </div>
+        </header>
+        
+        <div class="main-content">
+            <!-- Left Panel: Regulation -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-icon regulation-icon">📋</div>
+                    <div>
+                        <div class="panel-title">법규 텍스트 (KDS)</div>
+                        <div class="panel-subtitle">Unstructured → Ontology</div>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="regulation-box">
+                        <div class="title">KDS 41 31 00 : 콘크리트 구조</div>
+                        <p><strong>3.2.1 전단벽 두께</strong></p>
+                        <p>구조용 전단벽의 두께는 <span class="highlight">최소 200mm 이상</span>이어야 하며, 지진 하중을 받는 경우 추가 검토 필요.</p>
+                        <p style="margin-top:6px;"><strong>3.3.2 기둥 철근비</strong></p>
+                        <p>기둥의 주근 철근비는 <span class="highlight">최소 1.0% 이상</span>이어야 한다.</p>
+                    </div>
+                    <div class="arrow-label" id="arrow1">⬇️ LLM Parsing</div>
+                    <div class="ontology-box" id="ontologyBox">
+                        <span class="comment">// AI가 추출한 규칙 온톨로지</span><br><br>
+                        <span class="keyword">RULE</span>: <span class="property">ShearWall_Check</span><br>
+                        <span class="keyword">IF</span> Object.Type == <span class="value">"Wall"</span><br>
+                        &nbsp;&nbsp;<span class="keyword">AND</span> Object.Role == <span class="value">"Shear"</span><br>
+                        <span class="keyword">THEN</span> MinThickness = <span class="value">200</span><br><br>
+                        <span class="keyword">RULE</span>: <span class="property">Column_RebarRatio</span><br>
+                        <span class="keyword">IF</span> Object.Type == <span class="value">"Column"</span><br>
+                        <span class="keyword">THEN</span> MinRebarRatio = <span class="value">1.0</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Center Panel: AI -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-icon ai-icon">🤖</div>
+                    <div>
+                        <div class="panel-title">AI 검토 엔진 (Check Engine)</div>
+                        <div class="panel-subtitle">LLM + Ontology Matching</div>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="ai-header-row">
+                        <div class="ai-brain" id="aiBrain">🧠</div>
+                        <div>
+                            <div style="font-weight:600;">LLM Reasoning</div>
+                            <div class="ai-status" id="aiStatus">대기 중</div>
+                        </div>
+                    </div>
+                    <div class="comparison-log" id="comparisonLog">
+                        <div style="color: #6e7681; text-align: center; padding: 30px 10px;">
+                            법규와 BIM 모델을 로드하면<br>자동 검토가 시작됩니다
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Panel: BIM -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-icon bim-icon">🏢</div>
+                    <div>
+                        <div class="panel-title">설계 모델 (BIM/CAD)</div>
+                        <div class="panel-subtitle">CV Recognition → Ontology</div>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div class="bim-viewer">
+                        <div class="scan-line" id="scanLine"></div>
+                        <div class="bim-element">
+                            <div class="id">ID: W-102</div>
+                            <div class="thickness">Thickness: 180</div>
+                        </div>
+                    </div>
+                    <div class="arrow-label" id="arrow2">⬇️ CV Detection</div>
+                    <div class="cv-output" id="cvOutput">
+                        <span class="comment">// CV가 인식한 구조 요소</span><br><br>
+                        <span class="keyword">ELEMENT</span>: <span class="property">W-102</span><br>
+                        &nbsp;&nbsp;Type: <span class="value">"Wall"</span><br>
+                        &nbsp;&nbsp;Role: <span class="value">"Shear"</span><br>
+                        &nbsp;&nbsp;Thickness: <span class="value">180</span><br><br>
+                        <span class="keyword">ELEMENT</span>: <span class="property">C-205</span><br>
+                        &nbsp;&nbsp;Type: <span class="value">"Column"</span><br>
+                        &nbsp;&nbsp;RebarRatio: <span class="value">0.8</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Result Row -->
+            <div class="result-row" id="resultRow">
+                <div class="result-stats-panel">
+                    <div class="result-title">
+                        📊 검토 결과
+                        <span>Code Checking Summary</span>
+                    </div>
+                    <div class="stats-row">
+                        <div class="stat-box passed">
+                            <div class="stat-number" id="passedCount">0</div>
+                            <div class="stat-label">Passed</div>
+                        </div>
+                        <div class="stat-box failed">
+                            <div class="stat-number" id="failedCount">0</div>
+                            <div class="stat-label">Failed</div>
+                        </div>
+                        <div class="stat-box warning">
+                            <div class="stat-number" id="warningCount">0</div>
+                            <div class="stat-label">Warning</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="violation-panel">
+                    <h3>⚠️ Violation Details (High Risk)</h3>
+                    <div class="violation-item">
+                        <div class="element-id">W-102 (Shear Wall)</div>
+                        <div class="detail">Thickness 180 &lt; Required 200 (KDS)</div>
+                    </div>
+                    <div class="violation-item">
+                        <div class="element-id">C-205 (Column)</div>
+                        <div class="detail">Rebar Ratio 0.8% &lt; Required 1.0%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentStep = 0;
+        const totalSteps = 4;
+        const stepLabels = [
+            "Step 1: 법규 파싱",
+            "Step 2: BIM 스캔",
+            "Step 3: AI 비교 검토",
+            "Step 4: 결과 확인"
+        ];
+        
+        const logMessages = [
+            { text: "온톨로지 매칭 시작...", type: "action" },
+            { text: "━━━ 규칙 검토 시작 ━━━", type: "action" },
+            { text: "W-102 검토 중...", type: "action" },
+            { text: "  → Type: Wall ✓", type: "success" },
+            { text: "  → Role: Shear ✓", type: "success" },
+            { text: "  → Thickness: 180 < 200 ✗", type: "fail" },
+            { text: "C-205 검토 중...", type: "action" },
+            { text: "  → Type: Column ✓", type: "success" },
+            { text: "  → RebarRatio: 0.8 < 1.0 ✗", type: "fail" },
+            { text: "기타 요소 검토 완료 ✓", type: "success" },
+            { text: "━━━ 검토 완료 ━━━", type: "action" },
+            { text: "Passed: 1,240 / Failed: 3 / Warning: 12", type: "warn" }
+        ];
+        
+        function updateUI() {
+            // Update dots
+            for (let i = 0; i < totalSteps; i++) {
+                const dot = document.getElementById(`dot${i}`);
+                dot.classList.remove('active', 'done');
+                if (i < currentStep) dot.classList.add('done');
+                if (i === currentStep) dot.classList.add('active');
+            }
+            
+            // Update label
+            document.getElementById('stepLabel').textContent = stepLabels[currentStep];
+            
+            // Update buttons
+            document.getElementById('prevBtn').disabled = currentStep === 0;
+            document.getElementById('nextBtn').disabled = currentStep === totalSteps - 1;
+            document.getElementById('nextBtn').textContent = currentStep === totalSteps - 1 ? '완료 ✓' : '다음 →';
+        }
+        
+        async function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        async function runStep(step) {
+            switch(step) {
+                case 0:
+                    // Reset all
+                    document.getElementById('arrow1').classList.remove('visible');
+                    document.getElementById('ontologyBox').classList.remove('visible');
+                    document.getElementById('arrow2').classList.remove('visible');
+                    document.getElementById('cvOutput').classList.remove('visible');
+                    document.getElementById('scanLine').classList.remove('active');
+                    document.getElementById('aiBrain').classList.remove('thinking');
+                    document.getElementById('aiStatus').textContent = '대기 중';
+                    document.getElementById('aiStatus').classList.remove('active');
+                    document.getElementById('resultRow').classList.remove('visible');
+                    document.getElementById('comparisonLog').innerHTML = '<div style="color: #6e7681; text-align: center; padding: 30px 10px;">법규와 BIM 모델을 로드하면<br>자동 검토가 시작됩니다</div>';
+                    
+                    // Show step 1
+                    await sleep(300);
+                    document.getElementById('arrow1').classList.add('visible');
+                    await sleep(500);
+                    document.getElementById('ontologyBox').classList.add('visible');
+                    break;
+                    
+                case 1:
+                    // BIM scan
+                    document.getElementById('scanLine').classList.add('active');
+                    document.getElementById('arrow2').classList.add('visible');
+                    await sleep(800);
+                    document.getElementById('cvOutput').classList.add('visible');
+                    break;
+                    
+                case 2:
+                    // AI comparison
+                    document.getElementById('aiBrain').classList.add('thinking');
+                    document.getElementById('aiStatus').textContent = '검토 진행 중...';
+                    document.getElementById('aiStatus').classList.add('active');
+                    document.getElementById('comparisonLog').innerHTML = '';
+                    
+                    for (let i = 0; i < logMessages.length; i++) {
+                        const msg = logMessages[i];
+                        const entry = document.createElement('div');
+                        entry.className = 'log-entry';
+                        entry.innerHTML = `<span class="${msg.type}">${msg.text}</span>`;
+                        document.getElementById('comparisonLog').appendChild(entry);
+                        await sleep(120);
+                        entry.classList.add('visible');
+                        document.getElementById('comparisonLog').scrollTop = document.getElementById('comparisonLog').scrollHeight;
+                    }
+                    
+                    document.getElementById('aiBrain').classList.remove('thinking');
+                    document.getElementById('aiStatus').textContent = '검토 완료';
+                    break;
+                    
+                case 3:
+                    // Show results
+                    document.getElementById('resultRow').classList.add('visible');
+                    animateNumber('passedCount', 0, 1240, 800);
+                    animateNumber('failedCount', 0, 3, 400);
+                    animateNumber('warningCount', 0, 12, 500);
+                    break;
+            }
+        }
+        
+        async function nextStep() {
+            if (currentStep < totalSteps - 1) {
+                currentStep++;
+                updateUI();
+                await runStep(currentStep);
+            }
+        }
+        
+        async function prevStep() {
+            if (currentStep > 0) {
+                currentStep = 0;
+                updateUI();
+                
+                // Reset everything
+                document.getElementById('arrow1').classList.remove('visible');
+                document.getElementById('ontologyBox').classList.remove('visible');
+                document.getElementById('arrow2').classList.remove('visible');
+                document.getElementById('cvOutput').classList.remove('visible');
+                document.getElementById('scanLine').classList.remove('active');
+                document.getElementById('aiBrain').classList.remove('thinking');
+                document.getElementById('aiStatus').textContent = '대기 중';
+                document.getElementById('aiStatus').classList.remove('active');
+                document.getElementById('resultRow').classList.remove('visible');
+                document.getElementById('comparisonLog').innerHTML = '<div style="color: #6e7681; text-align: center; padding: 30px 10px;">법규와 BIM 모델을 로드하면<br>자동 검토가 시작됩니다</div>';
+                document.getElementById('passedCount').textContent = '0';
+                document.getElementById('failedCount').textContent = '0';
+                document.getElementById('warningCount').textContent = '0';
+                
+                await runStep(0);
+            }
+        }
+        
+        function animateNumber(id, start, end, duration) {
+            const element = document.getElementById(id);
+            const range = end - start;
+            const startTime = performance.now();
+            
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                element.textContent = Math.floor(start + range * progress).toLocaleString();
+                if (progress < 1) requestAnimationFrame(update);
+            }
+            
+            requestAnimationFrame(update);
+        }
+        
+        // Initialize
+        runStep(0);
+    </script>
+</body>
+</html>

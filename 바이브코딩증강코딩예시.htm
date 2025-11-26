@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibe vs Augmented Coding - 인터랙티브 데모</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: #0a0a0f;
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            padding: 0.5rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2a2a4a;
+            height: 50px;
+        }
+        
+        .logo {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .mode-toggle {
+            display: flex;
+            background: #0a0a0f;
+            border-radius: 25px;
+            padding: 3px;
+            gap: 3px;
+        }
+        
+        .mode-btn {
+            padding: 0.4rem 1.2rem;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 0.8rem;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        
+        .mode-btn.vibe {
+            background: transparent;
+            color: #888;
+        }
+        
+        .mode-btn.vibe.active {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            box-shadow: 0 4px 15px rgba(238, 90, 36, 0.4);
+        }
+        
+        .mode-btn.augmented {
+            background: transparent;
+            color: #888;
+        }
+        
+        .mode-btn.augmented.active {
+            background: linear-gradient(135deg, #00b894, #00a8ff);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 184, 148, 0.4);
+        }
+        
+        /* Main Layout */
+        .main-container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: calc(100vh - 50px);
+            overflow: hidden;
+        }
+        
+        @media (max-width: 1000px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1fr;
+            }
+        }
+        
+        /* Chat Panel */
+        .chat-panel {
+            background: #12121a;
+            border-right: 1px solid #2a2a4a;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .chat-header {
+            padding: 0.6rem 1rem;
+            border-bottom: 1px solid #2a2a4a;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            flex-shrink: 0;
+        }
+        
+        .chat-header .avatar {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+        
+        .chat-header h3 {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .chat-header span {
+            font-size: 0.7rem;
+            color: #888;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        
+        .message {
+            max-width: 90%;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.user {
+            align-self: flex-end;
+        }
+        
+        .message.ai {
+            align-self: flex-start;
+        }
+        
+        .message-bubble {
+            padding: 0.5rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+        
+        .message.user .message-bubble {
+            background: #3b82f6;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .message.ai .message-bubble {
+            background: #2a2a4a;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .message .sender {
+            font-size: 0.65rem;
+            color: #888;
+            margin-bottom: 2px;
+        }
+        
+        .message.user .sender {
+            text-align: right;
+        }
+        
+        /* Next Action Button */
+        .chat-input-area {
+            padding: 0.6rem;
+            border-top: 1px solid #2a2a4a;
+            flex-shrink: 0;
+        }
+        
+        .next-action-btn {
+            width: 100%;
+            padding: 0.7rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        
+        .next-action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .next-action-btn:disabled {
+            background: #333;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .next-action-btn .step-indicator {
+            background: rgba(255,255,255,0.2);
+            padding: 0.15rem 0.5rem;
+            border-radius: 8px;
+            font-size: 0.7rem;
+        }
+        
+        /* Right Panel */
+        .right-panel {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            background: #0a0a0f;
+            overflow: hidden;
+        }
+        
+        /* Context Panel */
+        .context-panel {
+            background: #12121a;
+            border-bottom: 1px solid #2a2a4a;
+            padding: 0.6rem 0.8rem;
+            max-height: 28vh;
+            overflow-y: auto;
+        }
+        
+        .context-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        
+        .context-header h4 {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .context-status {
+            font-size: 0.65rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 15px;
+        }
+        
+        .context-status.volatile {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+        
+        .context-status.pinned {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+        
+        .context-items {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+        
+        .context-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.5rem;
+            background: #1a1a2e;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            transition: all 0.5s ease;
+            border-left: 2px solid transparent;
+        }
+        
+        .context-item .icon {
+            font-size: 0.85rem;
+        }
+        
+        .context-item .label {
+            color: #888;
+            min-width: 60px;
+        }
+        
+        .context-item .value {
+            color: #60a5fa;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+        }
+        
+        .context-item.active {
+            border-left-color: #10b981;
+            background: #1a2e1a;
+        }
+        
+        .context-item.fading {
+            opacity: 0.4;
+            filter: blur(1px);
+            border-left-color: #ef4444;
+        }
+        
+        .context-item.lost {
+            opacity: 0.15;
+            filter: blur(3px);
+            text-decoration: line-through;
+        }
+        
+        /* Spec File Indicator */
+        .spec-indicator {
+            display: none;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.35rem 0.6rem;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px dashed #10b981;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            font-size: 0.7rem;
+            color: #10b981;
+        }
+        
+        .spec-indicator.visible {
+            display: flex;
+        }
+        
+        .spec-indicator .pulse {
+            width: 6px;
+            height: 6px;
+            background: #10b981;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        /* Code Panel */
+        .code-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+        
+        .code-header {
+            padding: 0.5rem 0.8rem;
+            background: #1a1a2e;
+            border-bottom: 1px solid #2a2a4a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .code-header h4 {
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        
+        .code-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.6rem 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            line-height: 1.5;
+            background: #0d0d12;
+        }
+        
+        .code-content pre {
+            white-space: pre-wrap;
+        }
+        
+        .code-keyword { color: #c792ea; }
+        .code-function { color: #82aaff; }
+        .code-string { color: #c3e88d; }
+        .code-comment { color: #546e7a; }
+        .code-number { color: #f78c6c; }
+        
+        /* Result Panel */
+        .result-panel {
+            padding: 0.6rem 0.8rem;
+            background: #12121a;
+            border-top: 1px solid #2a2a4a;
+            flex-shrink: 0;
+        }
+        
+        .result-header {
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        
+        .result-box {
+            padding: 0.6rem 0.8rem;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .result-box.visible {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        .result-box.success {
+            background: rgba(16, 185, 129, 0.1);
+            border: 2px solid #10b981;
+        }
+        
+        .result-box.error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 2px solid #ef4444;
+        }
+        
+        .result-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 0.3rem;
+        }
+        
+        .result-box.success .result-value {
+            color: #10b981;
+        }
+        
+        .result-box.error .result-value {
+            color: #ef4444;
+        }
+        
+        .result-explanation {
+            font-size: 0.75rem;
+            color: #888;
+        }
+        
+        .result-explanation strong {
+            color: #fff;
+        }
+        
+        /* Reset Button */
+        .reset-btn {
+            background: #2a2a4a;
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            color: #888;
+            font-family: inherit;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .reset-btn:hover {
+            background: #3a3a5a;
+            color: #fff;
+        }
+        
+        /* Intro Modal */
+        .intro-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .intro-modal.hidden {
+            display: none;
+        }
+        
+        .intro-content {
+            background: #1a1a2e;
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 550px;
+            text-align: center;
+        }
+        
+        .intro-content h1 {
+            font-size: 1.5rem;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .intro-content p {
+            color: #888;
+            margin-bottom: 1.2rem;
+            line-height: 1.6;
+            font-size: 0.9rem;
+        }
+        
+        .intro-modes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .intro-mode-card {
+            padding: 1rem;
+            border-radius: 10px;
+            text-align: left;
+        }
+        
+        .intro-mode-card.vibe {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid #ef4444;
+        }
+        
+        .intro-mode-card.augmented {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid #10b981;
+        }
+        
+        .intro-mode-card h3 {
+            font-size: 0.9rem;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        
+        .intro-mode-card.vibe h3 { color: #ef4444; }
+        .intro-mode-card.augmented h3 { color: #10b981; }
+        
+        .intro-mode-card p {
+            font-size: 0.8rem;
+            margin-bottom: 0;
+        }
+        
+        .start-btn {
+            padding: 0.8rem 2.5rem;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 25px;
+            color: white;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+        
+        /* Typing animation */
+        .typing {
+            display: inline-flex;
+            gap: 3px;
+        }
+        
+        .typing span {
+            width: 6px;
+            height: 6px;
+            background: #888;
+            border-radius: 50%;
+            animation: typing 1s infinite;
+        }
+        
+        .typing span:nth-child(2) { animation-delay: 0.2s; }
+        .typing span:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typing {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+        
+        #codeFile {
+            font-size: 0.7rem;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <!-- Intro Modal -->
+    <div class="intro-modal" id="introModal">
+        <div class="intro-content">
+            <h1>🔬 Vibe vs Augmented Coding</h1>
+            <p>
+                AI 코딩의 두 가지 접근 방식을 직접 체험해보세요.<br>
+                같은 작업을 다른 방식으로 수행했을 때 어떤 차이가 발생하는지 확인할 수 있습니다.
+            </p>
+            
+            <div class="intro-modes">
+                <div class="intro-mode-card vibe">
+                    <h3>🔴 Vibe Coding</h3>
+                    <p>"일단 돌아가게" 만드는 방식.<br>빠르지만 맥락이 사라질 수 있음</p>
+                </div>
+                <div class="intro-mode-card augmented">
+                    <h3>🟢 Augmented Coding</h3>
+                    <p>Spec으로 맥락을 고정하는 방식.<br>신뢰할 수 있는 결과 보장</p>
+                </div>
+            </div>
+            
+            <button class="start-btn" onclick="startDemo()">데모 시작하기 →</button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <span>🔬</span>
+            <span>FEA Code Generator Demo</span>
+        </div>
+        
+        <div class="mode-toggle">
+            <button class="mode-btn vibe active" onclick="setMode('vibe')">
+                🔴 Vibe Coding
+            </button>
+            <button class="mode-btn augmented" onclick="setMode('augmented')">
+                🟢 Augmented Coding
+            </button>
+        </div>
+        
+        <button class="reset-btn" onclick="resetDemo()">🔄 처음부터</button>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Chat Panel -->
+        <div class="chat-panel">
+            <div class="chat-header">
+                <div class="avatar">🤖</div>
+                <div>
+                    <h3>AI 구조해석 어시스턴트</h3>
+                    <span>FEA 코드 생성기</span>
+                </div>
+            </div>
+            
+            <div class="chat-messages" id="chatMessages">
+                <!-- Messages will be added here -->
+            </div>
+            
+            <div class="chat-input-area">
+                <button class="next-action-btn" id="nextBtn" onclick="nextStep()">
+                    <span>클릭하여 시작</span>
+                    <span class="step-indicator">Step 0/5</span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Right Panel -->
+        <div class="right-panel">
+            <!-- Context Panel -->
+            <div class="context-panel">
+                <div class="context-header">
+                    <h4>🧠 LLM 맥락 (Context)</h4>
+                    <span class="context-status volatile" id="contextStatus">휘발성</span>
+                </div>
+                
+                <div class="spec-indicator" id="specIndicator">
+                    <span class="pulse"></span>
+                    <span>📋 00_spec.md 참조 중 - 맥락 고정됨</span>
+                </div>
+                
+                <div class="context-items" id="contextItems">
+                    <!-- Context items will be added here -->
+                </div>
+            </div>
+            
+            <!-- Code Panel -->
+            <div class="code-panel">
+                <div class="code-header">
+                    <h4>📄 생성된 코드</h4>
+                    <span id="codeFile">truss_solver.py</span>
+                </div>
+                <div class="code-content">
+                    <pre id="codeContent"><span class="code-comment"># 코드가 여기에 생성됩니다...</span></pre>
+                </div>
+            </div>
+            
+            <!-- Result Panel -->
+            <div class="result-panel">
+                <div class="result-header">📊 해석 결과</div>
+                <div class="result-box" id="resultBox">
+                    <div class="result-value" id="resultValue"></div>
+                    <div class="result-explanation" id="resultExplanation"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // 데모 시나리오 데이터 (모두 내장)
+        // ============================================
+        
+        const scenarios = {
+            vibe: {
+                name: "Vibe Coding",
+                steps: [
+                    {
+                        userMessage: "2D 트러스 해석 코드를 만들어줘. 단위는 kN·m, 재료는 Steel (E=210 GPa)로 해줘.",
+                        aiMessage: "네! 2D 트러스 해석 코드를 만들어 드릴게요. 단위와 재료 정보 확인했습니다.",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 2D Truss Solver</span>
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+<span class="code-comment"># 재료 물성 (Steel)</span>
+E = <span class="code-number">210e9</span>  <span class="code-comment"># Pa</span>
+A = <span class="code-number">0.01</span>    <span class="code-comment"># m²</span>
+
+<span class="code-keyword">def</span> <span class="code-function">create_stiffness_matrix</span>(nodes, elements):
+    <span class="code-comment"># 강성 행렬 조립</span>
+    <span class="code-keyword">pass</span>`,
+                        buttonText: "다음: 경계조건 설정",
+                        result: null
+                    },
+                    {
+                        userMessage: "좋아. 경계조건은 Node 0, 2를 고정단(Fixed)으로 해줘.",
+                        aiMessage: "경계조건 설정했습니다! Node 0과 2를 고정단으로 처리할게요.",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 2D Truss Solver</span>
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+E = <span class="code-number">210e9</span>  <span class="code-comment"># Pa</span>
+A = <span class="code-number">0.01</span>    <span class="code-comment"># m²</span>
+
+<span class="code-keyword">def</span> <span class="code-function">apply_boundary_conditions</span>(K, F, fixed_nodes):
+    <span class="code-string">"""Node 0, 2를 고정"""</span>
+    fixed_dofs = []
+    <span class="code-keyword">for</span> node <span class="code-keyword">in</span> fixed_nodes:
+        fixed_dofs.extend([node*<span class="code-number">2</span>, node*<span class="code-number">2</span>+<span class="code-number">1</span>])
+    <span class="code-comment"># 경계조건 적용...</span>
+    <span class="code-keyword">return</span> K_reduced, F_reduced`,
+                        buttonText: "다음: 하중 적용",
+                        result: null
+                    },
+                    {
+                        userMessage: "Node 1에 Y방향으로 -10kN 하중을 넣어줘.",
+                        aiMessage: "Node 1에 하중 적용했습니다! -10kN을 Y방향으로 넣었어요.",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m", state: "fading" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "fading" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "active" },
+                            { icon: "⬇️", label: "하중", value: "Node 1, Fy=-10kN", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 2D Truss Solver</span>
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+E = <span class="code-number">210e9</span>
+A = <span class="code-number">0.01</span>
+
+<span class="code-comment"># 하중 벡터</span>
+F = np.zeros(n_dof)
+F[<span class="code-number">3</span>] = <span class="code-number">-10000</span>  <span class="code-comment"># Node 1, Y방향, -10kN → N 변환</span>
+
+<span class="code-keyword">def</span> <span class="code-function">solve</span>(K, F):
+    u = np.linalg.solve(K, F)
+    <span class="code-keyword">return</span> u`,
+                        buttonText: "다음: 메시 수정 요청",
+                        result: null
+                    },
+                    {
+                        userMessage: "아, 메시를 좀 더 세밀하게 바꿔줘. 각 부재를 2등분 해줘.",
+                        aiMessage: "메시를 세분화했습니다! 각 부재를 2등분으로 나눴어요.",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m", state: "lost" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "lost" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "fading" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "fading" },
+                            { icon: "⬇️", label: "하중", value: "Node 1, Fy=-10kN", state: "fading" },
+                            { icon: "🔲", label: "메시", value: "2등분 세분화", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 2D Truss Solver - Refined Mesh</span>
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+<span class="code-comment"># 세분화된 메시</span>
+<span class="code-keyword">def</span> <span class="code-function">refine_mesh</span>(nodes, elements, divisions=<span class="code-number">2</span>):
+    new_nodes = []
+    new_elements = []
+    <span class="code-comment"># 메시 세분화 로직...</span>
+    <span class="code-keyword">return</span> new_nodes, new_elements
+
+<span class="code-comment"># ⚠️ 단위 정보가 사라짐...</span>
+<span class="code-comment"># ⚠️ E 값이 어디갔지?</span>`,
+                        buttonText: "다음: 결과 출력",
+                        result: null
+                    },
+                    {
+                        userMessage: "이제 해석 실행하고 Node 1의 변위를 출력해줘.",
+                        aiMessage: "해석 완료! 결과를 출력합니다... 어? 뭔가 이상한데요? 🤔",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m", state: "lost" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "lost" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "lost" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "lost" },
+                            { icon: "⬇️", label: "하중", value: "Node 1, Fy=-10kN", state: "lost" },
+                            { icon: "🔲", label: "메시", value: "2등분 세분화", state: "fading" }
+                        ],
+                        code: `<span class="code-comment"># 최종 해석 실행</span>
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+<span class="code-comment"># ❌ 단위 정보 소실로 잘못된 계산</span>
+E = <span class="code-number">210</span>  <span class="code-comment"># GPa를 그냥 숫자로... (Pa 변환 누락!)</span>
+F = <span class="code-number">-10</span>   <span class="code-comment"># kN을 그냥 숫자로... (N 변환 누락!)</span>
+
+u = np.linalg.solve(K, F)
+<span class="code-keyword">print</span>(<span class="code-string">f"Node 1 변위: {u[3]} m"</span>)
+
+<span class="code-comment"># 출력: 5000.0 m  ← 🚨 비현실적!</span>`,
+                        buttonText: "결과 확인",
+                        result: {
+                            type: "error",
+                            value: "δ = 5,000 m",
+                            explanation: "단위 변환이 누락되어 <strong>1,000,000배</strong> 오류 발생!<br>kN→N, GPa→Pa 변환이 사라졌습니다."
+                        }
+                    }
+                ]
+            },
+            augmented: {
+                name: "Augmented Coding",
+                steps: [
+                    {
+                        userMessage: "2D 트러스 해석 코드를 만들어줘. 단위는 kN·m, 재료는 Steel (E=210 GPa)로 해줘.",
+                        aiMessage: "네! 먼저 Spec 파일을 생성하고 맥락을 고정합니다. 📋",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m → SI 변환", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 📋 00_spec.md 생성됨</span>
+<span class="code-comment"># ================================</span>
+<span class="code-comment"># ## 1. 단위 시스템</span>
+<span class="code-comment"># - Input: kN, m</span>
+<span class="code-comment"># - Internal: N, m (SI)</span>
+<span class="code-comment"># - 변환: force *= 1000, E *= 1e9</span>
+<span class="code-comment">#</span>
+<span class="code-comment"># ## 2. 재료</span>
+<span class="code-comment"># - Steel: E = 210 GPa = 210e9 Pa</span>
+<span class="code-comment"># ================================</span>
+
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+
+<span class="code-comment"># Spec에서 읽어온 값</span>
+E = <span class="code-number">210e9</span>  <span class="code-comment"># Pa (Spec 참조)</span>
+A = <span class="code-number">0.01</span>    <span class="code-comment"># m²</span>`,
+                        buttonText: "다음: 경계조건 설정",
+                        result: null
+                    },
+                    {
+                        userMessage: "좋아. 경계조건은 Node 0, 2를 고정단(Fixed)으로 해줘.",
+                        aiMessage: "Spec 파일에 경계조건을 추가합니다. ✅",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m → SI 변환", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 📋 00_spec.md 업데이트</span>
+<span class="code-comment"># ## 3. 경계조건</span>
+<span class="code-comment"># - Fixed: Node 0, Node 2 (all DOF)</span>
+
+<span class="code-keyword">def</span> <span class="code-function">apply_boundary_conditions</span>(K, F, spec):
+    <span class="code-string">"""Spec 파일에서 경계조건 읽어 적용"""</span>
+    fixed_nodes = spec[<span class="code-string">'boundary_conditions'</span>][<span class="code-string">'fixed'</span>]
+    <span class="code-comment"># [0, 2] from spec</span>
+    
+    <span class="code-keyword">for</span> node <span class="code-keyword">in</span> fixed_nodes:
+        <span class="code-comment"># DOF 제거</span>
+        <span class="code-keyword">pass</span>
+    <span class="code-keyword">return</span> K_reduced, F_reduced`,
+                        buttonText: "다음: 하중 적용",
+                        result: null
+                    },
+                    {
+                        userMessage: "Node 1에 Y방향으로 -10kN 하중을 넣어줘.",
+                        aiMessage: "하중을 Spec에 기록하고, 자동으로 N 단위로 변환합니다. 📋→🔄",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m → SI 변환", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "active" },
+                            { icon: "⬇️", label: "하중", value: "Node 1, Fy=-10kN", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 📋 00_spec.md 업데이트</span>
+<span class="code-comment"># ## 4. 하중</span>
+<span class="code-comment"># - Node 1: Fy = -10 kN</span>
+<span class="code-comment"># - ⚠️ 내부 변환: -10 * 1000 = -10000 N</span>
+
+<span class="code-keyword">def</span> <span class="code-function">apply_loads</span>(F, spec):
+    <span class="code-string">"""Spec 기반 하중 적용 (단위 자동 변환)"""</span>
+    unit_factor = spec[<span class="code-string">'units'</span>][<span class="code-string">'force_to_si'</span>]  <span class="code-comment"># 1000</span>
+    
+    <span class="code-keyword">for</span> load <span class="code-keyword">in</span> spec[<span class="code-string">'loads'</span>]:
+        node = load[<span class="code-string">'node'</span>]
+        F[node*<span class="code-number">2</span>+<span class="code-number">1</span>] = load[<span class="code-string">'fy'</span>] * unit_factor
+    
+    <span class="code-keyword">return</span> F  <span class="code-comment"># F[3] = -10000 N ✓</span>`,
+                        buttonText: "다음: 메시 수정 요청",
+                        result: null
+                    },
+                    {
+                        userMessage: "아, 메시를 좀 더 세밀하게 바꿔줘. 각 부재를 2등분 해줘.",
+                        aiMessage: "메시 세분화합니다. Spec의 다른 설정은 그대로 유지됩니다. 📋✅",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m → SI 변환", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "active" },
+                            { icon: "⬇️", label: "하중", value: "Node 1, Fy=-10kN", state: "active" },
+                            { icon: "🔲", label: "메시", value: "2등분 세분화", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 📋 Spec 참조하며 메시 세분화</span>
+<span class="code-comment"># 기존 설정 모두 유지됨!</span>
+
+<span class="code-keyword">def</span> <span class="code-function">refine_mesh</span>(nodes, elements, spec, divisions=<span class="code-number">2</span>):
+    <span class="code-string">"""메시 세분화 (Spec 설정 유지)"""</span>
+    
+    <span class="code-comment"># ✅ Spec에서 재료/단위 정보 참조</span>
+    E = spec[<span class="code-string">'material'</span>][<span class="code-string">'E'</span>]  <span class="code-comment"># 210e9 Pa</span>
+    unit_factor = spec[<span class="code-string">'units'</span>][<span class="code-string">'force_to_si'</span>]
+    
+    <span class="code-comment"># 메시 세분화 로직</span>
+    new_nodes, new_elements = subdivide(nodes, elements, divisions)
+    
+    <span class="code-keyword">return</span> new_nodes, new_elements`,
+                        buttonText: "다음: 결과 출력",
+                        result: null
+                    },
+                    {
+                        userMessage: "이제 해석 실행하고 Node 1의 변위를 출력해줘.",
+                        aiMessage: "Spec 기반으로 해석 완료! 단위 변환이 정확히 적용되었습니다. ✅",
+                        context: [
+                            { icon: "📐", label: "단위", value: "kN·m → SI 변환", state: "active" },
+                            { icon: "🔩", label: "재료", value: "Steel (E=210 GPa)", state: "active" },
+                            { icon: "📊", label: "해석 타입", value: "2D Truss", state: "active" },
+                            { icon: "📍", label: "경계조건", value: "Node 0,2 Fixed", state: "active" },
+                            { icon: "⬇️", label: "하중", value: "Node 1, Fy=-10kN", state: "active" },
+                            { icon: "🔲", label: "메시", value: "2등분 세분화", state: "active" }
+                        ],
+                        code: `<span class="code-comment"># 📋 Spec 기반 최종 해석</span>
+<span class="code-keyword">def</span> <span class="code-function">run_analysis</span>(spec_file=<span class="code-string">"00_spec.md"</span>):
+    spec = load_spec(spec_file)
+    
+    <span class="code-comment"># ✅ 모든 값이 Spec에서 참조됨</span>
+    E = spec[<span class="code-string">'material'</span>][<span class="code-string">'E'</span>]          <span class="code-comment"># 210e9 Pa</span>
+    F_factor = spec[<span class="code-string">'units'</span>][<span class="code-string">'force_to_si'</span>]  <span class="code-comment"># 1000</span>
+    
+    K = assemble_stiffness(nodes, elements, E, A)
+    F = apply_loads(F_vector, spec)      <span class="code-comment"># -10000 N</span>
+    
+    u = np.linalg.solve(K, F)
+    
+    <span class="code-comment"># 결과 출력 (mm로 변환)</span>
+    <span class="code-keyword">print</span>(<span class="code-string">f"Node 1 변위: {u[3]*1000:.2f} mm"</span>)
+    
+    <span class="code-comment"># 출력: -6.73 mm ✅ 정상 범위!</span>
+
+<span class="code-comment"># ✅ Gate Check: |Ku - f| < 1e-10 PASSED</span>`,
+                        buttonText: "결과 확인",
+                        result: {
+                            type: "success",
+                            value: "δ = -6.73 mm",
+                            explanation: "Spec 파일이 단위와 재료 정보를 <strong>영구히 고정</strong>하여<br>정확한 결과를 보장합니다. ✅ Gate Check 통과"
+                        }
+                    }
+                ]
+            }
+        };
+        
+        // ============================================
+        // 상태 관리
+        // ============================================
+        
+        let currentMode = 'vibe';
+        let currentStep = -1;
+        
+        // ============================================
+        // 함수들
+        // ============================================
+        
+        function startDemo() {
+            document.getElementById('introModal').classList.add('hidden');
+        }
+        
+        function setMode(mode) {
+            currentMode = mode;
+            currentStep = -1;
+            
+            // 버튼 상태 업데이트
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.mode-btn.${mode}`).classList.add('active');
+            
+            // 컨텍스트 상태 업데이트
+            const statusEl = document.getElementById('contextStatus');
+            if (mode === 'vibe') {
+                statusEl.textContent = '휘발성';
+                statusEl.className = 'context-status volatile';
+                document.getElementById('specIndicator').classList.remove('visible');
+            } else {
+                statusEl.textContent = '고정됨';
+                statusEl.className = 'context-status pinned';
+                document.getElementById('specIndicator').classList.add('visible');
+            }
+            
+            // UI 초기화
+            resetUI();
+            updateNextButton();
+        }
+        
+        function resetDemo() {
+            currentStep = -1;
+            resetUI();
+            updateNextButton();
+        }
+        
+        function resetUI() {
+            document.getElementById('chatMessages').innerHTML = '';
+            document.getElementById('contextItems').innerHTML = '';
+            document.getElementById('codeContent').innerHTML = '<span class="code-comment"># 코드가 여기에 생성됩니다...</span>';
+            document.getElementById('resultBox').classList.remove('visible', 'success', 'error');
+        }
+        
+        function updateNextButton() {
+            const btn = document.getElementById('nextBtn');
+            const scenario = scenarios[currentMode];
+            const totalSteps = scenario.steps.length;
+            
+            if (currentStep < 0) {
+                btn.innerHTML = `<span>클릭하여 시작</span><span class="step-indicator">Step 0/${totalSteps}</span>`;
+                btn.disabled = false;
+            } else if (currentStep < totalSteps - 1) {
+                const nextText = scenario.steps[currentStep].buttonText;
+                btn.innerHTML = `<span>${nextText}</span><span class="step-indicator">Step ${currentStep + 1}/${totalSteps}</span>`;
+                btn.disabled = false;
+            } else {
+                btn.innerHTML = `<span>✅ 데모 완료</span><span class="step-indicator">Step ${totalSteps}/${totalSteps}</span>`;
+                btn.disabled = true;
+            }
+        }
+        
+        function nextStep() {
+            currentStep++;
+            const scenario = scenarios[currentMode];
+            
+            if (currentStep >= scenario.steps.length) return;
+            
+            const step = scenario.steps[currentStep];
+            
+            // 1. 사용자 메시지 추가
+            addMessage('user', step.userMessage);
+            
+            // 2. AI 응답 (약간의 딜레이)
+            setTimeout(() => {
+                addMessage('ai', step.aiMessage);
+                
+                // 3. 컨텍스트 업데이트
+                updateContext(step.context);
+                
+                // 4. 코드 업데이트
+                updateCode(step.code);
+                
+                // 5. 결과 표시 (있으면)
+                if (step.result) {
+                    showResult(step.result);
+                }
+                
+                // 6. 버튼 업데이트
+                updateNextButton();
+                
+            }, 500);
+        }
+        
+        function addMessage(type, text) {
+            const messagesEl = document.getElementById('chatMessages');
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${type}`;
+            messageEl.innerHTML = `
+                <div class="sender">${type === 'user' ? '나' : 'AI'}</div>
+                <div class="message-bubble">${text}</div>
+            `;
+            messagesEl.appendChild(messageEl);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+        
+        function updateContext(contextData) {
+            const contextEl = document.getElementById('contextItems');
+            contextEl.innerHTML = '';
+            
+            contextData.forEach((item, index) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = `context-item ${item.state}`;
+                itemEl.innerHTML = `
+                    <span class="icon">${item.icon}</span>
+                    <span class="label">${item.label}</span>
+                    <span class="value">${item.value}</span>
+                `;
+                itemEl.style.animationDelay = `${index * 0.1}s`;
+                contextEl.appendChild(itemEl);
+            });
+        }
+        
+        function updateCode(code) {
+            const codeEl = document.getElementById('codeContent');
+            codeEl.innerHTML = `<pre>${code}</pre>`;
+        }
+        
+        function showResult(result) {
+            const resultBox = document.getElementById('resultBox');
+            const resultValue = document.getElementById('resultValue');
+            const resultExplanation = document.getElementById('resultExplanation');
+            
+            resultBox.className = `result-box visible ${result.type}`;
+            resultValue.textContent = result.value;
+            resultExplanation.innerHTML = result.explanation;
+        }
+        
+        // 초기화
+        setMode('vibe');
+    </script>
+</body>
+</html>

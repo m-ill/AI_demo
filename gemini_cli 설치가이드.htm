@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini CLI 설치 가이드 - Windows CMD</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%);
+            min-height: 100vh;
+            color: #e4e4e4;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 30px 20px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 20px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            background: linear-gradient(90deg, #4285f4, #ea4335, #fbbc04, #34a853);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #888;
+            font-size: 1rem;
+        }
+
+        /* Progress */
+        .progress-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+            padding: 0 10px;
+        }
+
+        .progress-bar-wrap {
+            flex: 1;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4285f4, #34a853);
+            border-radius: 50px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+
+        .progress-text {
+            color: #888;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+
+        /* Step Navigation */
+        .step-nav {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .step-dot {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.15);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .step-dot:hover {
+            background: rgba(66, 133, 244, 0.2);
+            border-color: #4285f4;
+            transform: translateY(-2px);
+        }
+
+        .step-dot.active {
+            background: #4285f4;
+            border-color: #4285f4;
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .step-dot.completed {
+            background: #34a853;
+            border-color: #34a853;
+            color: white;
+        }
+
+        /* Main Content */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 25px;
+            min-height: 550px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Step Panel */
+        .step-panel {
+            background: rgba(255,255,255,0.03);
+            border-radius: 20px;
+            padding: 28px;
+            border: 1px solid rgba(255,255,255,0.08);
+            overflow-y: auto;
+            max-height: 600px;
+        }
+
+        .step-content {
+            display: none;
+        }
+
+        .step-content.active {
+            display: block;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .step-content h2 {
+            color: #fff;
+            margin-bottom: 20px;
+            font-size: 1.4rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .step-badge {
+            background: linear-gradient(135deg, #4285f4, #1a73e8);
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+        }
+
+        .step-description {
+            color: #b0b0b0;
+            line-height: 1.8;
+            margin-bottom: 20px;
+        }
+
+        .step-description strong {
+            color: #fbbc04;
+        }
+
+        /* Info Boxes */
+        .info-box {
+            background: rgba(66, 133, 244, 0.08);
+            border-left: 3px solid #4285f4;
+            padding: 14px 18px;
+            border-radius: 0 12px 12px 0;
+            margin: 18px 0;
+            font-size: 0.95rem;
+        }
+
+        .info-box.warning {
+            background: rgba(251, 188, 4, 0.08);
+            border-left-color: #fbbc04;
+        }
+
+        .info-box.success {
+            background: rgba(52, 168, 83, 0.08);
+            border-left-color: #34a853;
+        }
+
+        .info-box-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #e4e4e4;
+        }
+
+        .info-box p {
+            color: #a0a0a0;
+        }
+
+        /* Code Block */
+        .code-block {
+            background: #1e1e1e;
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin: 14px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .code-block code {
+            font-family: 'Consolas', 'Monaco', monospace;
+            color: #4ec9b0;
+            font-size: 0.95rem;
+        }
+
+        .copy-btn {
+            background: rgba(255,255,255,0.08);
+            border: none;
+            color: #888;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.3s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255,255,255,0.15);
+            color: white;
+        }
+
+        .copy-btn.copied {
+            background: #34a853;
+            color: white;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4285f4, #1a73e8);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(66, 133, 244, 0.35);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.08);
+            color: #ccc;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.12);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #34a853, #1e8e3e);
+            color: white;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 25px;
+        }
+
+        /* Download Link */
+        .download-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, #68a063, #3c873a);
+            color: white;
+            padding: 14px 22px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            margin: 12px 0;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+        }
+
+        .download-link:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(104, 160, 99, 0.35);
+        }
+
+        /* Terminal Panel */
+        .terminal-panel {
+            background: #0c0c0c;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            background: #1f1f1f;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .terminal-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ccc;
+            font-size: 0.85rem;
+        }
+
+        .terminal-icon {
+            font-size: 1.1rem;
+        }
+
+        .terminal-step-label {
+            background: rgba(66, 133, 244, 0.2);
+            color: #4285f4;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .terminal-body {
+            flex: 1;
+            padding: 16px;
+            font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            overflow-y: auto;
+            min-height: 400px;
+            max-height: 500px;
+        }
+
+        .terminal-line {
+            margin-bottom: 4px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .prompt {
+            color: #f1f1f1;
+        }
+
+        .prompt-path {
+            color: #dcdcaa;
+        }
+
+        .prompt-arrow {
+            color: #569cd6;
+        }
+
+        .cmd-text {
+            color: #ce9178;
+        }
+
+        .output {
+            color: #9cdcfe;
+        }
+
+        .output-success {
+            color: #4ec9b0;
+        }
+
+        .output-warning {
+            color: #dcdcaa;
+        }
+
+        .output-info {
+            color: #569cd6;
+        }
+
+        .output-dim {
+            color: #6a9955;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            background: #f1f1f1;
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .typing-indicator {
+            display: inline-flex;
+            gap: 3px;
+            margin-left: 8px;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background: #888;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-6px); }
+        }
+
+        /* Terminal Input */
+        .terminal-input-wrap {
+            background: #1a1a1a;
+            padding: 12px 16px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .terminal-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #f1f1f1;
+            font-family: 'Consolas', monospace;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .terminal-input::placeholder {
+            color: #555;
+        }
+
+        .run-btn {
+            background: #4285f4;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .run-btn:hover {
+            background: #1a73e8;
+        }
+
+        /* Quick Commands */
+        .quick-commands {
+            background: #151515;
+            padding: 12px 16px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .quick-commands-label {
+            color: #666;
+            font-size: 0.75rem;
+            margin-bottom: 8px;
+        }
+
+        .quick-btns {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .quick-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #888;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Consolas', monospace;
+        }
+
+        .quick-btn:hover {
+            background: rgba(66, 133, 244, 0.15);
+            border-color: #4285f4;
+            color: #4285f4;
+        }
+
+        /* Numbered Steps */
+        .numbered-steps {
+            counter-reset: step-counter;
+            list-style: none;
+            margin: 20px 0;
+        }
+
+        .numbered-steps li {
+            counter-increment: step-counter;
+            padding: 12px 12px 12px 50px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            position: relative;
+            color: #b0b0b0;
+            line-height: 1.6;
+        }
+
+        .numbered-steps li::before {
+            content: counter(step-counter);
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 26px;
+            height: 26px;
+            background: rgba(66, 133, 244, 0.2);
+            color: #4285f4;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        /* Keyboard shortcut */
+        kbd {
+            background: #333;
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.85rem;
+            border: 1px solid #555;
+        }
+
+        /* Completion */
+        .completion-screen {
+            text-align: center;
+            padding: 30px;
+        }
+
+        .completion-badge {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(135deg, #34a853, #1e8e3e);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px auto;
+            font-size: 2.5rem;
+            box-shadow: 0 10px 40px rgba(52, 168, 83, 0.3);
+        }
+
+        .completion-screen h2 {
+            color: #34a853;
+            font-size: 1.8rem;
+            margin-bottom: 15px;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 25px;
+            color: #555;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🚀 Gemini CLI 설치 가이드</h1>
+            <p>Windows 명령 프롬프트(CMD)에서 시작하기</p>
+        </header>
+
+        <!-- Progress -->
+        <div class="progress-container">
+            <span class="progress-text" id="progressText">Step 1 / 5</span>
+            <div class="progress-bar-wrap">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+        </div>
+
+        <!-- Step Navigation -->
+        <div class="step-nav" id="stepNav">
+            <div class="step-dot active" data-step="1">1</div>
+            <div class="step-dot" data-step="2">2</div>
+            <div class="step-dot" data-step="3">3</div>
+            <div class="step-dot" data-step="4">4</div>
+            <div class="step-dot" data-step="5">5</div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel -->
+            <div class="step-panel">
+                <!-- Step 1: CMD & 폴더 이동 -->
+                <div class="step-content active" data-step="1">
+                    <h2><span class="step-badge">1</span> 명령 프롬프트 열고 폴더 이동</h2>
+                    
+                    <div class="step-description">
+                        <p>먼저 <strong>명령 프롬프트(CMD)</strong>를 열고, 프로젝트를 만들 폴더로 이동합니다.</p>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="info-box-title">🔍 CMD 여는 방법</div>
+                        <p><kbd>Win</kbd> + <kbd>R</kbd> 누르고 → <code>cmd</code> 입력 → Enter</p>
+                    </div>
+
+                    <h3 style="color: #e4e4e4; margin: 20px 0 12px; font-size: 1rem;">📁 폴더 이동 명령어</h3>
+                    
+                    <p style="color: #888; margin-bottom: 10px;">바탕화면으로 이동:</p>
+                    <div class="code-block">
+                        <code>cd %USERPROFILE%\Desktop</code>
+                        <button class="copy-btn" onclick="copyCode(this, 'cd %USERPROFILE%\\Desktop')">복사</button>
+                    </div>
+
+                    <p style="color: #888; margin-bottom: 10px;">새 폴더 만들기:</p>
+                    <div class="code-block">
+                        <code>mkdir my-project</code>
+                        <button class="copy-btn" onclick="copyCode(this, 'mkdir my-project')">복사</button>
+                    </div>
+
+                    <p style="color: #888; margin-bottom: 10px;">그 폴더로 들어가기:</p>
+                    <div class="code-block">
+                        <code>cd my-project</code>
+                        <button class="copy-btn" onclick="copyCode(this, 'cd my-project')">복사</button>
+                    </div>
+
+                    <div class="info-box warning">
+                        <div class="info-box-title">💡 이미 폴더가 있다면?</div>
+                        <p><code>cd 폴더경로</code>로 바로 이동하면 됩니다.<br>
+                        예: <code>cd C:\Users\내이름\Documents\프로젝트</code></p>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="nextStep()">다음: Node.js 설치 →</button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Node.js 설치 -->
+                <div class="step-content" data-step="2">
+                    <h2><span class="step-badge">2</span> Node.js 설치하기</h2>
+                    
+                    <div class="step-description">
+                        <p><strong>Node.js</strong>는 Gemini CLI를 실행하는 데 필요합니다. 아래 링크에서 다운로드하세요.</p>
+                    </div>
+
+                    <a href="https://nodejs.org/" target="_blank" class="download-link">
+                        📦 Node.js 다운로드 (LTS 버전 클릭!)
+                    </a>
+
+                    <ol class="numbered-steps">
+                        <li>위 링크 클릭 → <strong>LTS</strong> 버전 다운로드</li>
+                        <li>다운로드된 설치 파일 실행</li>
+                        <li>"Next" 계속 클릭하며 설치 진행</li>
+                        <li>설치 완료 후 <strong>CMD를 껐다가 다시 열기</strong></li>
+                    </ol>
+
+                    <div class="info-box success">
+                        <div class="info-box-title">✅ 설치 확인 명령어</div>
+                        <p>CMD에서 <code>node -v</code> 입력 → 버전 번호가 나오면 성공!</p>
+                    </div>
+
+                    <div class="info-box warning">
+                        <div class="info-box-title">⚠️ 중요!</div>
+                        <p>Node.js 설치 후 반드시 CMD를 <strong>껐다가 다시 열어야</strong> 합니다!</p>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="prevStep()">← 이전</button>
+                        <button class="btn btn-primary" onclick="nextStep()">다음: Gemini CLI 설치 →</button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Gemini CLI 설치 -->
+                <div class="step-content" data-step="3">
+                    <h2><span class="step-badge">3</span> Gemini CLI 설치</h2>
+                    
+                    <div class="step-description">
+                        <p>이제 <strong>Gemini CLI</strong>를 설치합니다. 명령어 한 줄이면 끝!</p>
+                    </div>
+
+                    <div class="code-block">
+                        <code>npm install -g @google/gemini-cli</code>
+                        <button class="copy-btn" onclick="copyCode(this, 'npm install -g @google/gemini-cli')">복사</button>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="info-box-title">📝 명령어 설명</div>
+                        <p>
+                            <code>npm</code> = Node.js 패키지 관리자<br>
+                            <code>install -g</code> = 전역(컴퓨터 전체)에 설치<br>
+                            <code>@google/gemini-cli</code> = Google의 Gemini CLI 패키지
+                        </p>
+                    </div>
+
+                    <div class="info-box warning">
+                        <div class="info-box-title">⏳ 잠깐 기다려주세요</div>
+                        <p>설치에 1~2분 정도 소요됩니다. 완료될 때까지 기다려주세요!</p>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="prevStep()">← 이전</button>
+                        <button class="btn btn-primary" onclick="nextStep()">다음: 로그인하기 →</button>
+                    </div>
+                </div>
+
+                <!-- Step 4: 로그인 -->
+                <div class="step-content" data-step="4">
+                    <h2><span class="step-badge">4</span> Google 계정으로 로그인</h2>
+                    
+                    <div class="step-description">
+                        <p>Gemini를 사용하려면 Google 계정 인증이 필요합니다. <strong>무료</strong>예요!</p>
+                    </div>
+
+                    <p style="color: #888; margin-bottom: 10px;">Gemini 실행:</p>
+                    <div class="code-block">
+                        <code>gemini</code>
+                        <button class="copy-btn" onclick="copyCode(this, 'gemini')">복사</button>
+                    </div>
+
+                    <ol class="numbered-steps">
+                        <li>테마 선택 화면 → 원하는 색상 선택</li>
+                        <li>"Login with Google" 선택</li>
+                        <li>브라우저가 열림 → Google 로그인</li>
+                        <li>"허용" 클릭 → CMD로 돌아오면 완료!</li>
+                    </ol>
+
+                    <div class="info-box success">
+                        <div class="info-box-title">🎁 무료 사용량</div>
+                        <p>• 분당 60회 요청<br>• 하루 1,000회 요청<br>• Gemini 2.5 Pro 모델</p>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="prevStep()">← 이전</button>
+                        <button class="btn btn-primary" onclick="nextStep()">다음: 테스트하기 →</button>
+                    </div>
+                </div>
+
+                <!-- Step 5: 테스트 -->
+                <div class="step-content" data-step="5">
+                    <h2><span class="step-badge">5</span> 실행 테스트!</h2>
+                    
+                    <div class="step-description">
+                        <p>모든 준비가 끝났습니다! Gemini에게 뭔가 물어보세요 🎉</p>
+                    </div>
+
+                    <p style="color: #888; margin-bottom: 10px;">예시 질문:</p>
+                    <div class="code-block">
+                        <code>안녕, 너는 뭘 할 수 있어?</code>
+                        <button class="copy-btn" onclick="copyCode(this, '안녕, 너는 뭘 할 수 있어?')">복사</button>
+                    </div>
+
+                    <div class="code-block">
+                        <code>Python으로 Hello World 코드 작성해줘</code>
+                        <button class="copy-btn" onclick="copyCode(this, 'Python으로 Hello World 코드 작성해줘')">복사</button>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="info-box-title">🛠️ 유용한 명령어</div>
+                        <p>
+                            <code>/help</code> - 도움말 보기<br>
+                            <code>/model</code> - AI 모델 변경<br>
+                            <code>/quit</code> - 종료하기
+                        </p>
+                    </div>
+
+                    <div class="info-box success">
+                        <div class="info-box-title">🎊 축하합니다!</div>
+                        <p>이제 Gemini CLI를 자유롭게 사용할 수 있습니다!</p>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-secondary" onclick="prevStep()">← 이전</button>
+                        <button class="btn btn-success" onclick="complete()">✅ 완료!</button>
+                    </div>
+                </div>
+
+                <!-- Complete -->
+                <div class="step-content" data-step="complete">
+                    <div class="completion-screen">
+                        <div class="completion-badge">🎉</div>
+                        <h2>설치 완료!</h2>
+                        <p style="color: #888; line-height: 1.8;">
+                            Gemini CLI 설치를 모두 마쳤습니다.<br>
+                            이제 어디서든 <code style="background: #333; padding: 2px 8px; border-radius: 4px;">gemini</code>를 입력하고<br>
+                            AI와 대화를 시작하세요!
+                        </p>
+                        
+                        <div style="margin-top: 25px;">
+                            <a href="https://github.com/google-gemini/gemini-cli" target="_blank" style="color: #4285f4; text-decoration: none;">📚 공식 GitHub</a>
+                            &nbsp;&nbsp;|&nbsp;&nbsp;
+                            <a href="https://geminicli.com/docs/" target="_blank" style="color: #4285f4; text-decoration: none;">📖 공식 문서</a>
+                        </div>
+
+                        <div class="btn-group" style="justify-content: center; margin-top: 30px;">
+                            <button class="btn btn-primary" onclick="restart()">🔄 처음부터 다시</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Terminal -->
+            <div class="terminal-panel">
+                <div class="terminal-header">
+                    <div class="terminal-title">
+                        <span class="terminal-icon">⬛</span>
+                        명령 프롬프트
+                    </div>
+                    <span class="terminal-step-label" id="terminalStepLabel">Step 1</span>
+                </div>
+                <div class="terminal-body" id="terminalBody">
+                    <!-- Terminal content will be injected here -->
+                </div>
+                <div class="terminal-input-wrap">
+                    <span style="color: #dcdcaa;" id="inputPrompt">C:\Users\You&gt;</span>
+                    <input type="text" class="terminal-input" id="terminalInput" placeholder="명령어 입력..." onkeypress="handleInput(event)">
+                    <button class="run-btn" onclick="runCommand()">실행</button>
+                </div>
+                <div class="quick-commands">
+                    <div class="quick-commands-label">💡 현재 단계 명령어 (클릭하면 자동 실행)</div>
+                    <div class="quick-btns" id="quickBtns">
+                        <!-- Quick buttons will be injected -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            Made with ❤️ for beginners | Gemini CLI Tutorial
+        </footer>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        const totalSteps = 5;
+        let currentPromptPath = 'C:\\Users\\You';
+        let isInGemini = false;
+
+        // Terminal content for each step
+        const terminalStates = {
+            1: {
+                label: 'Step 1: 폴더 이동',
+                content: `<div class="terminal-line"><span class="output-dim">Microsoft Windows [Version 10.0.22631.4460]</span></div>
+<div class="terminal-line"><span class="output-dim">(c) Microsoft Corporation. All rights reserved.</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You&gt;</span> <span class="cmd-text">cd %USERPROFILE%\\Desktop</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop&gt;</span> <span class="cmd-text">mkdir my-project</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop&gt;</span> <span class="cmd-text">cd my-project</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cursor"></span></div>`,
+                quickBtns: ['cd %USERPROFILE%\\Desktop', 'mkdir my-project', 'cd my-project'],
+                promptPath: 'C:\\Users\\You\\Desktop\\my-project'
+            },
+            2: {
+                label: 'Step 2: Node.js 확인',
+                content: `<div class="terminal-line"><span class="output-dim">Microsoft Windows [Version 10.0.22631.4460]</span></div>
+<div class="terminal-line"><span class="output-dim">(c) Microsoft Corporation. All rights reserved.</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cmd-text">node -v</span></div>
+<div class="terminal-line"><span class="output-success">v22.11.0</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cmd-text">npm -v</span></div>
+<div class="terminal-line"><span class="output-success">10.9.0</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-success">✓ Node.js가 정상적으로 설치되어 있습니다!</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cursor"></span></div>`,
+                quickBtns: ['node -v', 'npm -v'],
+                promptPath: 'C:\\Users\\You\\Desktop\\my-project'
+            },
+            3: {
+                label: 'Step 3: Gemini CLI 설치',
+                content: `<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cmd-text">npm install -g @google/gemini-cli</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-dim">added 245 packages in 38s</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-dim">12 packages are looking for funding</span></div>
+<div class="terminal-line"><span class="output-dim">  run \`npm fund\` for details</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-success">✓ Gemini CLI 설치 완료!</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cursor"></span></div>`,
+                quickBtns: ['npm install -g @google/gemini-cli'],
+                promptPath: 'C:\\Users\\You\\Desktop\\my-project'
+            },
+            4: {
+                label: 'Step 4: 로그인',
+                content: `<div class="terminal-line"><span class="prompt-path">C:\\Users\\You\\Desktop\\my-project&gt;</span> <span class="cmd-text">gemini</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-info">╭──────────────────────────────────────╮</span></div>
+<div class="terminal-line"><span class="output-info">│     ✨ Welcome to Gemini CLI ✨      │</span></div>
+<div class="terminal-line"><span class="output-info">╰──────────────────────────────────────╯</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output">? Select a theme:</span></div>
+<div class="terminal-line"><span class="output-success">  ❯ Default</span></div>
+<div class="terminal-line"><span class="output-dim">    Dark</span></div>
+<div class="terminal-line"><span class="output-dim">    Light</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output">? How would you like to authenticate?</span></div>
+<div class="terminal-line"><span class="output-success">  ❯ Login with Google (Recommended)</span></div>
+<div class="terminal-line"><span class="output-dim">    Use API Key</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-warning">Opening browser for authentication...</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-success">✓ Successfully authenticated!</span></div>
+<div class="terminal-line"><span class="output-success">✓ Welcome! You have 1,000 requests/day</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-info">gemini&gt;</span> <span class="cursor"></span></div>`,
+                quickBtns: ['gemini'],
+                promptPath: 'gemini',
+                isGemini: true
+            },
+            5: {
+                label: 'Step 5: 실행 테스트',
+                content: `<div class="terminal-line"><span class="output-info">gemini&gt;</span> <span class="cmd-text">안녕, 너는 뭘 할 수 있어?</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-success">✨ Gemini:</span></div>
+<div class="terminal-line"><span class="output">안녕하세요! 저는 Gemini입니다. 다음과 같은 일을 도와드릴 수 있어요:</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output">📝 <span class="output-warning">코드 작성 & 수정</span> - 다양한 언어로 코드 작성</span></div>
+<div class="terminal-line"><span class="output">🔍 <span class="output-warning">코드 분석</span> - 버그 찾기, 개선점 제안</span></div>
+<div class="terminal-line"><span class="output">📁 <span class="output-warning">파일 작업</span> - 파일 읽기, 수정, 생성</span></div>
+<div class="terminal-line"><span class="output">💡 <span class="output-warning">질문 답변</span> - 개발 관련 질문에 답변</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output">무엇을 도와드릴까요?</span></div>
+<div class="terminal-line"></div>
+<div class="terminal-line"><span class="output-info">gemini&gt;</span> <span class="cursor"></span></div>`,
+                quickBtns: ['안녕, 너는 뭘 할 수 있어?', '/help', '/quit'],
+                promptPath: 'gemini',
+                isGemini: true
+            }
+        };
+
+        // Command responses for interactive terminal
+        const commandResponses = {
+            'cd %userprofile%\\desktop': () => { currentPromptPath = 'C:\\Users\\You\\Desktop'; return ''; },
+            'cd %userprofile%/desktop': () => { currentPromptPath = 'C:\\Users\\You\\Desktop'; return ''; },
+            'mkdir my-project': () => '<span class="output-dim">(폴더 생성됨)</span>',
+            'cd my-project': () => { currentPromptPath = 'C:\\Users\\You\\Desktop\\my-project'; return ''; },
+            'node -v': () => '<span class="output-success">v22.11.0</span>',
+            'node --version': () => '<span class="output-success">v22.11.0</span>',
+            'npm -v': () => '<span class="output-success">10.9.0</span>',
+            'npm --version': () => '<span class="output-success">10.9.0</span>',
+            'npm install -g @google/gemini-cli': () => {
+                return `<span class="output-dim">added 245 packages in 38s
+
+12 packages are looking for funding
+  run \`npm fund\` for details</span>
+
+<span class="output-success">✓ @google/gemini-cli 설치 완료!</span>`;
+            },
+            'gemini': () => {
+                isInGemini = true;
+                return `<span class="output-info">╭──────────────────────────────────────╮
+│     ✨ Welcome to Gemini CLI ✨      │
+╰──────────────────────────────────────╯</span>
+
+<span class="output-success">✓ Authenticated as user@gmail.com</span>
+<span class="output">Ready to assist you!</span>`;
+            },
+            'gemini --version': () => '<span class="output-success">@google/gemini-cli v0.17.1</span>',
+            '/help': () => `<span class="output">Available commands:
+  /model  - Change the AI model
+  /auth   - Switch authentication
+  /clear  - Clear screen
+  /quit   - Exit Gemini CLI</span>`,
+            '/quit': () => { isInGemini = false; return '<span class="output-success">Goodbye! 👋</span>'; },
+            'cls': () => 'CLEAR',
+            'clear': () => 'CLEAR',
+            'dir': () => `<span class="output-dim"> Volume in drive C is Windows
+ Directory of C:\\Users\\You\\Desktop\\my-project
+
+2024-01-15  10:30    <DIR>          .
+2024-01-15  10:30    <DIR>          ..
+               0 File(s)              0 bytes</span>`
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            showStep(1);
+        });
+
+        function showStep(step) {
+            currentStep = step;
+
+            // Update step contents
+            document.querySelectorAll('.step-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            const activeContent = document.querySelector(`.step-content[data-step="${step}"]`);
+            if (activeContent) activeContent.classList.add('active');
+
+            // Update nav dots
+            document.querySelectorAll('.step-dot').forEach(dot => {
+                const dotStep = parseInt(dot.dataset.step);
+                dot.classList.remove('active', 'completed');
+                if (dotStep === step) {
+                    dot.classList.add('active');
+                } else if (dotStep < step) {
+                    dot.classList.add('completed');
+                }
+            });
+
+            // Update progress
+            const progress = ((step - 1) / (totalSteps - 1)) * 100;
+            document.getElementById('progressBar').style.width = Math.min(progress, 100) + '%';
+            document.getElementById('progressText').textContent = `Step ${step} / ${totalSteps}`;
+
+            // Update terminal
+            updateTerminal(step);
+        }
+
+        function updateTerminal(step) {
+            const state = terminalStates[step];
+            if (!state) return;
+
+            document.getElementById('terminalStepLabel').textContent = state.label;
+            document.getElementById('terminalBody').innerHTML = state.content;
+
+            // Update prompt
+            isInGemini = state.isGemini || false;
+            currentPromptPath = state.promptPath || 'C:\\Users\\You\\Desktop\\my-project';
+            updateInputPrompt();
+
+            // Update quick buttons
+            const quickBtnsContainer = document.getElementById('quickBtns');
+            quickBtnsContainer.innerHTML = state.quickBtns.map(cmd => 
+                `<button class="quick-btn" onclick="quickRun('${cmd.replace(/'/g, "\\'").replace(/\\/g, "\\\\")}')">${escapeHtml(cmd)}</button>`
+            ).join('');
+
+            // Scroll to bottom
+            document.getElementById('terminalBody').scrollTop = document.getElementById('terminalBody').scrollHeight;
+        }
+
+        function updateInputPrompt() {
+            const promptEl = document.getElementById('inputPrompt');
+            if (isInGemini) {
+                promptEl.innerHTML = '<span style="color: #569cd6;">gemini&gt;</span>';
+            } else {
+                promptEl.innerHTML = `<span style="color: #dcdcaa;">${currentPromptPath}&gt;</span>`;
+            }
+        }
+
+        function nextStep() {
+            if (currentStep < totalSteps) {
+                showStep(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) {
+                showStep(currentStep - 1);
+            }
+        }
+
+        function complete() {
+            document.querySelectorAll('.step-content').forEach(c => c.classList.remove('active'));
+            document.querySelector('.step-content[data-step="complete"]').classList.add('active');
+            
+            document.querySelectorAll('.step-dot').forEach(d => {
+                d.classList.add('completed');
+                d.classList.remove('active');
+            });
+
+            document.getElementById('progressBar').style.width = '100%';
+            document.getElementById('progressText').textContent = '완료!';
+            document.getElementById('terminalStepLabel').textContent = '🎉 완료!';
+        }
+
+        function restart() {
+            currentPromptPath = 'C:\\Users\\You';
+            isInGemini = false;
+            showStep(1);
+        }
+
+        // Nav dot click
+        document.querySelectorAll('.step-dot').forEach(dot => {
+            dot.addEventListener('click', () => {
+                showStep(parseInt(dot.dataset.step));
+            });
+        });
+
+        // Terminal input
+        function handleInput(event) {
+            if (event.key === 'Enter') {
+                runCommand();
+            }
+        }
+
+        function runCommand() {
+            const input = document.getElementById('terminalInput');
+            const command = input.value.trim();
+            if (!command) return;
+
+            const terminalBody = document.getElementById('terminalBody');
+
+            // Remove existing cursor
+            const existingCursor = terminalBody.querySelector('.cursor');
+            if (existingCursor) {
+                existingCursor.parentElement.removeChild(existingCursor);
+            }
+
+            // Add command line
+            const cmdLine = document.createElement('div');
+            cmdLine.className = 'terminal-line';
+            if (isInGemini) {
+                cmdLine.innerHTML = `<span class="output-info">gemini&gt;</span> <span class="cmd-text">${escapeHtml(command)}</span>`;
+            } else {
+                cmdLine.innerHTML = `<span class="prompt-path">${currentPromptPath}&gt;</span> <span class="cmd-text">${escapeHtml(command)}</span>`;
+            }
+            terminalBody.appendChild(cmdLine);
+
+            // Get response
+            const cmdLower = command.toLowerCase();
+            const responseFn = commandResponses[cmdLower];
+
+            if (responseFn) {
+                const response = responseFn();
+                if (response === 'CLEAR') {
+                    terminalBody.innerHTML = '';
+                } else if (response) {
+                    const outputLine = document.createElement('div');
+                    outputLine.className = 'terminal-line';
+                    outputLine.innerHTML = response;
+                    terminalBody.appendChild(outputLine);
+                }
+                updateInputPrompt();
+            } else {
+                // Simulate Gemini response for unknown commands
+                if (isInGemini && !command.startsWith('/')) {
+                    simulateGeminiResponse(command, terminalBody);
+                } else {
+                    const errorLine = document.createElement('div');
+                    errorLine.className = 'terminal-line';
+                    errorLine.innerHTML = `<span class="output-dim">'${escapeHtml(command)}'은(는) 내부 또는 외부 명령, 실행할 수 있는 프로그램, 또는 배치 파일이 아닙니다.</span>`;
+                    terminalBody.appendChild(errorLine);
+                }
+            }
+
+            // Add new prompt
+            if (!isInGemini || !commandResponses[cmdLower]) {
+                // Don't add prompt immediately for simulated responses
+            }
+            addPrompt(terminalBody);
+
+            input.value = '';
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+        function simulateGeminiResponse(query, container) {
+            // Remove the prompt we just added
+            const lastLine = container.lastElementChild;
+            if (lastLine && lastLine.querySelector('.cursor')) {
+                lastLine.remove();
+            }
+
+            const thinkingLine = document.createElement('div');
+            thinkingLine.className = 'terminal-line';
+            thinkingLine.innerHTML = `<span class="output-dim">Thinking</span><div class="typing-indicator"><span></span><span></span><span></span></div>`;
+            container.appendChild(thinkingLine);
+
+            setTimeout(() => {
+                thinkingLine.remove();
+                const responseLine = document.createElement('div');
+                responseLine.className = 'terminal-line';
+                responseLine.innerHTML = `<span class="output-success">✨ Gemini:</span> <span class="output">"${escapeHtml(query)}"에 대해 답변드립니다...</span>
+<div class="terminal-line" style="margin-top: 8px;"><span class="output-dim">(이것은 시뮬레이션입니다. 실제 설치 후 진짜 응답을 받을 수 있어요!)</span></div>`;
+                container.appendChild(responseLine);
+                addPrompt(container);
+                container.scrollTop = container.scrollHeight;
+            }, 1200);
+        }
+
+        function addPrompt(container) {
+            const promptLine = document.createElement('div');
+            promptLine.className = 'terminal-line';
+            if (isInGemini) {
+                promptLine.innerHTML = `<span class="output-info">gemini&gt;</span> <span class="cursor"></span>`;
+            } else {
+                promptLine.innerHTML = `<span class="prompt-path">${currentPromptPath}&gt;</span> <span class="cursor"></span>`;
+            }
+            container.appendChild(promptLine);
+        }
+
+        function quickRun(command) {
+            document.getElementById('terminalInput').value = command;
+            runCommand();
+        }
+
+        function copyCode(btn, code) {
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = '✓ 복사됨';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = '복사';
+                    btn.classList.remove('copied');
+                }, 1500);
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

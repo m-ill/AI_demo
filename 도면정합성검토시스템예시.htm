@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 도면 정합성 검토 시스템</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-yellow: #f59e0b;
+            --accent-purple: #8b5cf6;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border: #475569;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .slide-container {
+            width: 1280px;
+            height: 720px;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, #1a1f35 100%);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        /* Header */
+        .header {
+            padding: 12px 24px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .header h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header h1::before {
+            content: '🏗️';
+        }
+
+        .step-indicator {
+            display: flex;
+            gap: 8px;
+        }
+
+        .step-dot {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 600;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .step-dot.active {
+            background: var(--accent-blue);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+
+        .step-dot.completed {
+            background: var(--accent-green);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background: var(--border);
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .panel {
+            background: var(--bg-primary);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--bg-tertiary);
+            flex-shrink: 0;
+        }
+
+        .panel-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .panel-badge {
+            padding: 4px 10px;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Drawing Panel */
+        .drawing-area {
+            flex: 1;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .drawing-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px dashed var(--bg-tertiary);
+            border-radius: 8px;
+        }
+
+        .drawing-placeholder:hover {
+            border-color: var(--accent-blue);
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .drawing-placeholder .icon {
+            font-size: 3rem;
+            margin-bottom: 12px;
+        }
+
+        .drawing-svg {
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+
+        .drawing-svg.visible {
+            display: block;
+        }
+
+        /* Bounding Boxes */
+        .bbox {
+            position: absolute;
+            border: 2px solid transparent;
+            background: transparent;
+            opacity: 0;
+            transition: all 0.3s;
+            pointer-events: none;
+        }
+
+        .bbox.detected {
+            opacity: 1;
+            animation: bboxPop 0.4s ease-out;
+        }
+
+        .bbox.column { border-color: var(--accent-blue); background: rgba(59, 130, 246, 0.1); }
+        .bbox.rebar { border-color: var(--accent-yellow); background: rgba(245, 158, 11, 0.1); }
+        .bbox.dimension { border-color: var(--accent-cyan); background: rgba(6, 182, 212, 0.1); }
+
+        .bbox-label {
+            position: absolute;
+            top: -24px;
+            left: 0;
+            padding: 2px 8px;
+            font-size: 0.65rem;
+            font-family: 'JetBrains Mono', monospace;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        .bbox.column .bbox-label { background: var(--accent-blue); }
+        .bbox.rebar .bbox-label { background: var(--accent-yellow); color: #000; }
+        .bbox.dimension .bbox-label { background: var(--accent-cyan); color: #000; }
+
+        @keyframes bboxPop {
+            0% { transform: scale(1.2); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Right Panel - Output */
+        .output-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .output-section {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: flex 0.3s ease;
+        }
+
+        .output-section.collapsible {
+            flex: 0 0 auto;
+        }
+
+        .output-section.collapsible.expanded {
+            flex: 1;
+        }
+
+        .output-section.results {
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .output-section.results .output-section-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .output-section-header {
+            padding: 8px 12px;
+            background: var(--bg-tertiary);
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .output-section-header:hover {
+            background: #4b5563;
+        }
+
+        .output-section-header .toggle-icon {
+            margin-left: auto;
+            transition: transform 0.3s;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .output-section.collapsed .toggle-icon {
+            transform: rotate(-90deg);
+        }
+
+        .output-section-header .status-check {
+            margin-left: 8px;
+            color: var(--accent-green);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .output-section.completed .status-check {
+            opacity: 1;
+        }
+
+        .output-section-content {
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            transition: max-height 0.3s ease, padding 0.3s ease, opacity 0.3s ease;
+            max-height: 500px;
+            opacity: 1;
+        }
+
+        .output-section.collapsible .output-section-content {
+            padding: 8px 10px;
+        }
+
+        .output-section.collapsed .output-section-content {
+            max-height: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+
+        /* Ontology Graph */
+        .ontology-container {
+            height: 100px;
+            position: relative;
+        }
+
+        .ontology-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .ontology-line {
+            stroke: var(--accent-cyan);
+            stroke-width: 2;
+            fill: none;
+            opacity: 0;
+            stroke-dasharray: 100;
+            stroke-dashoffset: 100;
+            transition: opacity 0.3s;
+            filter: drop-shadow(0 0 3px var(--accent-cyan));
+        }
+
+        .ontology-line.visible {
+            opacity: 0.7;
+            animation: drawLine 0.6s ease forwards, pulseGlow 2s ease-in-out infinite 0.6s;
+        }
+
+        @keyframes drawLine {
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; filter: drop-shadow(0 0 3px var(--accent-cyan)); }
+            50% { opacity: 0.4; filter: drop-shadow(0 0 6px var(--accent-cyan)); }
+        }
+
+        .ontology-node {
+            position: absolute;
+            padding: 4px 8px;
+            background: var(--bg-primary);
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.65rem;
+            font-family: 'JetBrains Mono', monospace;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.4s ease-out;
+            white-space: nowrap;
+            z-index: 2;
+        }
+
+        .ontology-node.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .ontology-node.floating {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .ontology-node.entity.floating {
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
+        }
+
+        .ontology-node.property.floating {
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        }
+
+        .ontology-node.value.floating {
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
+        }
+
+        .ontology-node:nth-child(2).floating { animation-delay: 0s; }
+        .ontology-node:nth-child(3).floating { animation-delay: 0.5s; }
+        .ontology-node:nth-child(4).floating { animation-delay: 1s; }
+        .ontology-node:nth-child(5).floating { animation-delay: 0.3s; }
+        .ontology-node:nth-child(6).floating { animation-delay: 0.8s; }
+        .ontology-node:nth-child(7).floating { animation-delay: 1.2s; }
+        .ontology-node:nth-child(8).floating { animation-delay: 0.6s; }
+
+        @keyframes float {
+            0%, 100% { margin-top: 0px; }
+            25% { margin-top: -3px; }
+            50% { margin-top: 2px; }
+            75% { margin-top: -1px; }
+        }
+
+        .ontology-node.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .ontology-node.entity {
+            border-color: var(--accent-blue);
+            background: rgba(59, 130, 246, 0.15);
+        }
+
+        .ontology-node.property {
+            border-color: var(--accent-green);
+            background: rgba(16, 185, 129, 0.15);
+        }
+
+        .ontology-node.value {
+            border-color: var(--accent-yellow);
+            background: rgba(245, 158, 11, 0.15);
+        }
+
+        .ontology-line {
+            position: absolute;
+            height: 2px;
+            background: var(--border);
+            transform-origin: left center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .ontology-line.visible {
+            opacity: 1;
+        }
+
+        /* Results Table */
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+        }
+
+        .results-table th {
+            padding: 6px 8px;
+            text-align: left;
+            background: var(--bg-primary);
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .results-table td {
+            padding: 8px;
+            border-bottom: 1px solid var(--bg-tertiary);
+        }
+
+        .results-table .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+
+        .status-badge.pass {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
+
+        .status-badge.fail {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+        }
+
+        /* AI Summary */
+        .ai-summary {
+            margin-top: 12px;
+            padding: 10px;
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 8px;
+            font-size: 0.75rem;
+            line-height: 1.5;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .ai-summary.visible {
+            opacity: 1;
+        }
+
+        .ai-summary-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: var(--accent-purple);
+            font-size: 0.7rem;
+        }
+
+        /* Spec Input */
+        .spec-input-area {
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .spec-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 10px;
+            background: var(--bg-primary);
+            border-radius: 6px;
+            font-size: 0.75rem;
+        }
+
+        .spec-item label {
+            flex: 1;
+            color: var(--text-secondary);
+        }
+
+        .spec-item input {
+            width: 100px;
+            padding: 4px 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+        }
+
+        /* Control Buttons */
+        .controls {
+            padding: 10px 24px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Noto Sans KR', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #2563eb;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #4b5563;
+        }
+
+        .btn-success {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #059669;
+        }
+
+        /* Loading Animation */
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+            z-index: 100;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--bg-tertiary);
+            border-top-color: var(--accent-cyan);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        /* Scan Line Effect */
+        .scan-effect {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .scan-effect.active {
+            opacity: 1;
+            animation: scanDown 1.5s ease-in-out;
+        }
+
+        @keyframes scanDown {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        /* Typing Animation */
+        .typing-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 1em;
+            background: var(--accent-purple);
+            animation: blink 0.8s infinite;
+            vertical-align: text-bottom;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Hidden initially */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="slide-container">
+        <!-- Header -->
+        <div class="header">
+            <h1>AI 기반 도면 정합성 검토 시스템</h1>
+            <div class="step-indicator">
+                <div class="step-dot active" data-step="1">1</div>
+                <div class="step-dot" data-step="2">2</div>
+                <div class="step-dot" data-step="3">3</div>
+                <div class="step-dot" data-step="4">4</div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel - Drawing -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span class="panel-title">📐 구조 도면</span>
+                    <span class="panel-badge" id="drawing-status">대기중</span>
+                </div>
+                <div class="drawing-area" id="drawing-area">
+                    <div class="drawing-placeholder" id="drawing-placeholder">
+                        <div class="icon">📁</div>
+                        <div>클릭하여 도면 불러오기</div>
+                        <div style="font-size: 0.75rem; margin-top: 8px;">(C1_Column_Section.pdf)</div>
+                    </div>
+                    
+                    <svg class="drawing-svg" id="drawing-svg" viewBox="0 0 500 440">
+                        <!-- Grid Background -->
+                        <defs>
+                            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(71,85,105,0.3)" stroke-width="0.5"/>
+                            </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="#1e293b"/>
+                        <rect width="100%" height="100%" fill="url(#grid)"/>
+                        
+                        <!-- Center Lines -->
+                        <line x1="250" y1="30" x2="250" y2="380" stroke="#ef4444" stroke-width="1" stroke-dasharray="10,5" opacity="0.5"/>
+                        <line x1="70" y1="205" x2="430" y2="205" stroke="#ef4444" stroke-width="1" stroke-dasharray="10,5" opacity="0.5"/>
+                        
+                        <!-- Column Outline -->
+                        <rect x="100" y="55" width="300" height="300" fill="rgba(59,130,246,0.08)" stroke="#64748b" stroke-width="2"/>
+                        
+                        <!-- Rebars - 10 total arranged in pattern -->
+                        <!-- Top Row - 4 -->
+                        <circle cx="140" cy="95" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="210" cy="95" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="290" cy="95" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="360" cy="95" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        
+                        <!-- Middle Row - 2 -->
+                        <circle cx="140" cy="205" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="360" cy="205" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        
+                        <!-- Bottom Row - 4 -->
+                        <circle cx="140" cy="315" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="210" cy="315" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="290" cy="315" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        <circle cx="360" cy="315" r="12" fill="#334155" stroke="#f59e0b" stroke-width="3"/>
+                        
+                        <!-- Dimension Lines -->
+                        <line x1="100" y1="390" x2="400" y2="390" stroke="#94a3b8" stroke-width="1"/>
+                        <line x1="100" y1="385" x2="100" y2="395" stroke="#94a3b8" stroke-width="1"/>
+                        <line x1="400" y1="385" x2="400" y2="395" stroke="#94a3b8" stroke-width="1"/>
+                        <text x="250" y="415" text-anchor="middle" fill="#94a3b8" font-size="14" font-family="JetBrains Mono">600</text>
+                        
+                        <!-- Label -->
+                        <text x="420" y="50" fill="#ef4444" font-size="13" font-family="JetBrains Mono" font-weight="600">C1 (10-D25)</text>
+                        <line x1="410" y1="52" x2="375" y2="80" stroke="#ef4444" stroke-width="1"/>
+                    </svg>
+                    
+                    <!-- Bounding Boxes (positioned absolutely) -->
+                    <div class="bbox column" id="bbox-column" style="left: 20%; top: 12.5%; width: 60%; height: 68%;">
+                        <span class="bbox-label">Column C1</span>
+                    </div>
+                    <div class="bbox rebar" id="bbox-rebar" style="left: 24%; top: 18%; width: 52%; height: 56%;">
+                        <span class="bbox-label">Rebar 10-D25</span>
+                    </div>
+                    <div class="bbox dimension" id="bbox-dim" style="left: 20%; top: 86%; width: 60%; height: 8%;">
+                        <span class="bbox-label">Dim: 600mm</span>
+                    </div>
+                    
+                    <div class="scan-effect" id="scan-effect"></div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Output -->
+            <div class="panel output-panel">
+                <div class="panel-header">
+                    <span class="panel-title">📊 분석 결과</span>
+                    <span class="panel-badge" id="output-status">Step 1/4</span>
+                </div>
+                
+                <!-- Ontology Section -->
+                <div class="output-section collapsible expanded" id="ontology-section">
+                    <div class="output-section-header" onclick="toggleSection('ontology-section')">
+                        <span>🔗</span> Knowledge Ontology
+                        <span class="status-check">✓</span>
+                        <span class="toggle-icon">▼</span>
+                    </div>
+                    <div class="output-section-content">
+                        <div class="ontology-container" id="ontology-container">
+                            <!-- SVG for connection lines -->
+                            <svg class="ontology-svg" id="ontology-svg" viewBox="0 0 280 100" preserveAspectRatio="xMidYMid meet">
+                                <!-- C1 to properties -->
+                                <line class="ontology-line" id="line-c1-section" x1="140" y1="18" x2="40" y2="42"/>
+                                <line class="ontology-line" id="line-c1-rebar" x1="140" y1="18" x2="140" y2="42"/>
+                                <line class="ontology-line" id="line-c1-fck" x1="140" y1="18" x2="220" y2="42"/>
+                                <!-- Properties to values -->
+                                <line class="ontology-line" id="line-section-val" x1="40" y1="58" x2="40" y2="75"/>
+                                <line class="ontology-line" id="line-rebar-val" x1="140" y1="58" x2="140" y2="75"/>
+                                <line class="ontology-line" id="line-fck-val" x1="220" y1="58" x2="220" y2="75"/>
+                            </svg>
+                            
+                            <!-- Nodes -->
+                            <div class="ontology-node entity" id="node-c1" style="left: 50%; top: 0%; transform: translateX(-50%);">Column: C1</div>
+                            <div class="ontology-node property" id="node-section" style="left: 5%; top: 38%;">section</div>
+                            <div class="ontology-node property" id="node-rebar" style="left: 50%; top: 38%; transform: translateX(-50%);">mainRebar</div>
+                            <div class="ontology-node property" id="node-fck" style="left: 95%; top: 38%; transform: translateX(-100%);">fck</div>
+                            <div class="ontology-node value" id="node-val1" style="left: 2%; top: 72%;">600×600</div>
+                            <div class="ontology-node value" id="node-val2" style="left: 50%; top: 72%; transform: translateX(-50%);">10-D25</div>
+                            <div class="ontology-node value" id="node-val3" style="left: 95%; top: 72%; transform: translateX(-100%);">27 MPa</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Spec Input Section -->
+                <div class="output-section collapsible expanded" id="spec-section">
+                    <div class="output-section-header" onclick="toggleSection('spec-section')">
+                        <span>📋</span> 시방서 기준 입력
+                        <span class="status-check">✓</span>
+                        <span class="toggle-icon">▼</span>
+                    </div>
+                    <div class="spec-input-area">
+                        <div class="spec-item">
+                            <label>기둥 최소 단면</label>
+                            <input type="text" id="spec-section" value="Min 600" readonly>
+                        </div>
+                        <div class="spec-item">
+                            <label>주철근 개수</label>
+                            <input type="text" id="spec-rebar" value="12-D25" readonly>
+                        </div>
+                        <div class="spec-item">
+                            <label>콘크리트 강도</label>
+                            <input type="text" id="spec-fck" value="Min 27 MPa" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div class="output-section results" id="results-section">
+                    <div class="output-section-header" style="cursor: default;">
+                        <span>✓</span> 정합성 검토 결과
+                    </div>
+                    <div class="output-section-content">
+                        <table class="results-table" id="results-table">
+                            <thead>
+                                <tr>
+                                    <th>항목</th>
+                                    <th>도면</th>
+                                    <th>시방서</th>
+                                    <th>결과</th>
+                                </tr>
+                            </thead>
+                            <tbody id="results-tbody">
+                            </tbody>
+                        </table>
+                        
+                        <div class="ai-summary" id="ai-summary">
+                            <div class="ai-summary-header">
+                                <span>🤖</span> AI Summary
+                            </div>
+                            <div id="ai-summary-text"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <button class="btn btn-primary" id="btn-load">📁 도면 불러오기</button>
+            <button class="btn btn-primary" id="btn-detect" disabled>🔍 객체 인식</button>
+            <button class="btn btn-primary" id="btn-ontology" disabled>🔗 온톨로지 변환</button>
+            <button class="btn btn-primary" id="btn-compare" disabled>⚖️ 시방서 비교</button>
+            <button class="btn btn-secondary" id="btn-reset">↺ 초기화</button>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loading">
+            <div class="spinner"></div>
+            <div class="loading-text" id="loading-text">처리중...</div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentStep = 1;
+        const steps = document.querySelectorAll('.step-dot');
+        const btnLoad = document.getElementById('btn-load');
+        const btnDetect = document.getElementById('btn-detect');
+        const btnOntology = document.getElementById('btn-ontology');
+        const btnCompare = document.getElementById('btn-compare');
+        const btnReset = document.getElementById('btn-reset');
+
+        // Toggle section collapse
+        function toggleSection(sectionId) {
+            const section = document.getElementById(sectionId);
+            section.classList.toggle('collapsed');
+            section.classList.toggle('expanded');
+        }
+
+        // Collapse section
+        function collapseSection(sectionId) {
+            const section = document.getElementById(sectionId);
+            section.classList.add('collapsed');
+            section.classList.remove('expanded');
+            section.classList.add('completed');
+        }
+
+        // Expand section
+        function expandSection(sectionId) {
+            const section = document.getElementById(sectionId);
+            section.classList.remove('collapsed');
+            section.classList.add('expanded');
+        }
+
+        // Update step indicator
+        function updateSteps(step) {
+            currentStep = step;
+            steps.forEach((dot, i) => {
+                dot.classList.remove('active', 'completed');
+                if (i + 1 < step) dot.classList.add('completed');
+                if (i + 1 === step) dot.classList.add('active');
+            });
+            document.getElementById('output-status').textContent = `Step ${step}/4`;
+        }
+
+        // Show loading
+        function showLoading(text, duration) {
+            return new Promise(resolve => {
+                const loading = document.getElementById('loading');
+                document.getElementById('loading-text').textContent = text;
+                loading.classList.add('active');
+                setTimeout(() => {
+                    loading.classList.remove('active');
+                    resolve();
+                }, duration);
+            });
+        }
+
+        // Step 1: Load Drawing
+        btnLoad.addEventListener('click', async () => {
+            await showLoading('도면 파일 로딩중...', 800);
+            
+            document.getElementById('drawing-placeholder').style.display = 'none';
+            document.getElementById('drawing-svg').classList.add('visible');
+            document.getElementById('drawing-status').textContent = 'C1_Column.pdf';
+            
+            btnLoad.disabled = true;
+            btnDetect.disabled = false;
+            updateSteps(1);
+        });
+
+        document.getElementById('drawing-placeholder').addEventListener('click', () => {
+            btnLoad.click();
+        });
+
+        // Step 2: Object Detection
+        btnDetect.addEventListener('click', async () => {
+            await showLoading('Vision AI 객체 인식중...', 1000);
+            
+            // Show scan effect
+            const scanEffect = document.getElementById('scan-effect');
+            scanEffect.classList.add('active');
+            
+            // Sequentially show bounding boxes
+            setTimeout(() => {
+                document.getElementById('bbox-column').classList.add('detected');
+            }, 300);
+            
+            setTimeout(() => {
+                document.getElementById('bbox-rebar').classList.add('detected');
+            }, 700);
+            
+            setTimeout(() => {
+                document.getElementById('bbox-dim').classList.add('detected');
+                scanEffect.classList.remove('active');
+            }, 1100);
+            
+            setTimeout(() => {
+                document.getElementById('drawing-status').textContent = '3개 객체 검출';
+                btnDetect.disabled = true;
+                btnOntology.disabled = false;
+                updateSteps(2);
+            }, 1500);
+        });
+
+        // Step 3: Ontology Mapping
+        btnOntology.addEventListener('click', async () => {
+            await showLoading('지식 그래프 생성중...', 800);
+            
+            const nodes = [
+                'node-c1', 'node-section', 'node-rebar', 'node-fck',
+                'node-val1', 'node-val2', 'node-val3'
+            ];
+            
+            const lines = [
+                { id: 'line-c1-section', delay: 150 },
+                { id: 'line-c1-rebar', delay: 200 },
+                { id: 'line-c1-fck', delay: 250 },
+                { id: 'line-section-val', delay: 550 },
+                { id: 'line-rebar-val', delay: 600 },
+                { id: 'line-fck-val', delay: 650 }
+            ];
+            
+            // Animate nodes appearing
+            nodes.forEach((nodeId, i) => {
+                setTimeout(() => {
+                    const node = document.getElementById(nodeId);
+                    node.classList.add('visible');
+                    
+                    // Add floating animation after node appears
+                    setTimeout(() => {
+                        node.classList.add('floating');
+                    }, 300);
+                }, i * 150);
+            });
+            
+            // Animate lines drawing
+            lines.forEach(line => {
+                setTimeout(() => {
+                    document.getElementById(line.id).classList.add('visible');
+                }, line.delay);
+            });
+            
+            setTimeout(() => {
+                btnOntology.disabled = true;
+                btnCompare.disabled = false;
+                updateSteps(3);
+                // Auto collapse after completion
+                setTimeout(() => collapseSection('ontology-section'), 500);
+            }, nodes.length * 150 + 300);
+        });
+
+        // Step 4: Compare with Spec
+        btnCompare.addEventListener('click', async () => {
+            // Collapse spec section when starting comparison
+            collapseSection('spec-section');
+            
+            await showLoading('시방서 기준 비교 분석중...', 1200);
+            
+            const tbody = document.getElementById('results-tbody');
+            const results = [
+                { item: '기둥 단면', drawing: '600 × 600', spec: 'Min 600', pass: true },
+                { item: '주철근 개수', drawing: '10-D25', spec: '12-D25', pass: false },
+                { item: '콘크리트 강도', drawing: '27 MPa', spec: 'Min 27 MPa', pass: true }
+            ];
+            
+            tbody.innerHTML = '';
+            
+            results.forEach((r, i) => {
+                setTimeout(() => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${r.item}</td>
+                        <td class="mono">${r.drawing}</td>
+                        <td class="mono">${r.spec}</td>
+                        <td><span class="status-badge ${r.pass ? 'pass' : 'fail'}">${r.pass ? '✓ 적합' : '✕ 부적합'}</span></td>
+                    `;
+                    if (!r.pass) row.style.background = 'rgba(239,68,68,0.1)';
+                    tbody.appendChild(row);
+                }, i * 300);
+            });
+            
+            // AI Summary with typing effect
+            setTimeout(() => {
+                const aiSummary = document.getElementById('ai-summary');
+                const aiText = document.getElementById('ai-summary-text');
+                aiSummary.classList.add('visible');
+                
+                const summaryContent = `C1 기둥의 주철근 개수가 시방서 기준(12개)보다 부족합니다(10개). 
+구조 안전성 확보를 위해 설계 재검토가 필요합니다. 
+나머지 항목(기둥 단면, 콘크리트 강도)은 기준을 만족합니다.`;
+                
+                let charIndex = 0;
+                aiText.innerHTML = '<span class="typing-cursor"></span>';
+                
+                const typeInterval = setInterval(() => {
+                    if (charIndex < summaryContent.length) {
+                        aiText.innerHTML = summaryContent.slice(0, charIndex + 1) + '<span class="typing-cursor"></span>';
+                        charIndex++;
+                    } else {
+                        clearInterval(typeInterval);
+                        aiText.innerHTML = summaryContent;
+                    }
+                }, 20);
+            }, results.length * 300 + 500);
+            
+            btnCompare.disabled = true;
+            updateSteps(4);
+        });
+
+        // Reset
+        btnReset.addEventListener('click', () => {
+            location.reload();
+        });
+    </script>
+</body>
+</html>
